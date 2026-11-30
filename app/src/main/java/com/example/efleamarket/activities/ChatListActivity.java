@@ -151,8 +151,7 @@ public class ChatListActivity extends AppCompatActivity {
         });
 
         findViewById(R.id.navFavorites).setOnClickListener(v ->
-                Toast.makeText(this, "Chức năng Yêu thích đang phát triển", Toast.LENGTH_SHORT).show());
-
+                startActivity(new Intent(this, FavoritesActivity.class)));
         findViewById(R.id.navPost).setOnClickListener(v ->
                 startActivity(new Intent(this, PostProductActivity.class)));
 

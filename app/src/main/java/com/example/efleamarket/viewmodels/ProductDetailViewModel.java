@@ -9,7 +9,7 @@ import com.example.efleamarket.models.Seller;
 import com.example.efleamarket.repositories.ProductRepository;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
-
+import com.example.efleamarket.repositories.FavoriteRepository;
 public class ProductDetailViewModel extends ViewModel {
 
     private final ProductRepository repo = ProductRepository.getInstance();
@@ -36,6 +36,7 @@ public class ProductDetailViewModel extends ViewModel {
             public void onSuccess(Product data) {
                 loading.setValue(false);
                 product.setValue(data);
+                loadFavorite(data.getId());
                 String sellerId = data.getSellerId();
                 if (sellerId != null && !sellerId.isEmpty()) loadSeller(sellerId);
             }
@@ -51,6 +52,44 @@ public class ProductDetailViewModel extends ViewModel {
         String id = loadedId;
         loadedId = null;
         if (id != null) load(id);
+    }
+    // ===== Yêu thích =====
+    private final FavoriteRepository favRepo = FavoriteRepository.getInstance();
+    private final MutableLiveData<Boolean> favorite = new MutableLiveData<>(false);
+    private final MutableLiveData<String> toast = new MutableLiveData<>();
+
+    public LiveData<Boolean> getFavorite() { return favorite; }
+    public LiveData<String> getToast() { return toast; }
+    public void clearToast() { toast.setValue(null); }
+
+    private void loadFavorite(String productId) {
+        FirebaseUser me = FirebaseAuth.getInstance().getCurrentUser();
+        if (me == null) return;
+        favRepo.isFavorite(me.getUid(), productId, new ProductRepository.Callback<Boolean>() {
+            @Override public void onSuccess(Boolean fav) { favorite.setValue(Boolean.TRUE.equals(fav)); }
+            @Override public void onError(String msg) { /* bỏ qua */ }
+        });
+    }
+
+    public void toggleFavorite() {
+        Product p = product.getValue();
+        FirebaseUser me = FirebaseAuth.getInstance().getCurrentUser();
+        if (p == null || me == null) return;
+
+        boolean newValue = !Boolean.TRUE.equals(favorite.getValue());
+        favorite.setValue(newValue); // đổi icon ngay cho mượt
+        favRepo.setFavorite(me.getUid(), p.getId(), newValue, new ProductRepository.Callback<Boolean>() {
+            @Override
+            public void onSuccess(Boolean fav) {
+                toast.setValue(fav ? "Đã lưu vào Yêu thích" : "Đã bỏ khỏi Yêu thích");
+            }
+
+            @Override
+            public void onError(String msg) {
+                favorite.setValue(!newValue); // lỗi -> trả lại như cũ
+                toast.setValue("Không lưu được: " + msg);
+            }
+        });
     }
     /** Người đang đăng nhập có phải chủ tin đăng không. */
     public boolean isOwner(Product p) {

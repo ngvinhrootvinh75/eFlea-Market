@@ -625,8 +625,8 @@ public class EditProfileActivity extends AppCompatActivity {
 
         findViewById(R.id.navProfile).setOnClickListener(v -> leave(this::finish));
 
-        findViewById(R.id.navFavorites).setOnClickListener(v ->
-                Toast.makeText(this, "Chức năng Yêu thích đang phát triển", Toast.LENGTH_SHORT).show());
+        findViewById(R.id.navFavorites).setOnClickListener(v -> leave(() ->
+                startActivity(new Intent(this, FavoritesActivity.class))));
 
         findViewById(R.id.navPost).setOnClickListener(v -> leave(() ->
                 startActivity(new Intent(this, PostProductActivity.class))));

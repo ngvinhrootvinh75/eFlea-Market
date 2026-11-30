@@ -129,6 +129,15 @@
         <activity
             android:name=".activities.NotificationsActivity"
             android:exported="false" />
+        <!-- Tìm kiếm -->
+        <activity
+            android:name=".activities.SearchActivity"
+            android:exported="false"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
+        <!-- Yêu thích -->
+        <activity
+            android:name=".activities.FavoritesActivity"
+            android:exported="false" />
     </application>
 
 </manifest>

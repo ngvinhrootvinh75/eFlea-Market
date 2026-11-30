@@ -162,6 +162,15 @@ public class ProductDetailActivity extends AppCompatActivity {
             Toast.makeText(this, message, Toast.LENGTH_LONG).show();
             finish();
         });
+        viewModel.getFavorite().observe(this, fav ->
+                ((ImageView) findViewById(R.id.btnFavorite)).setImageResource(
+                        Boolean.TRUE.equals(fav) ? R.drawable.ic_favorite : R.drawable.ic_favorite_border));
+
+        viewModel.getToast().observe(this, msg -> {
+            if (msg == null) return;
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+            viewModel.clearToast();
+        });
     }
 
     private void setupImagePager() {
@@ -196,8 +205,7 @@ public class ProductDetailActivity extends AppCompatActivity {
     private void setupEvents() {
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
 
-        findViewById(R.id.btnFavorite).setOnClickListener(v ->
-                Toast.makeText(this, "Chức năng Yêu thích đang phát triển", Toast.LENGTH_SHORT).show());
+        findViewById(R.id.btnFavorite).setOnClickListener(v -> viewModel.toggleFavorite());
 
         findViewById(R.id.btnChat).setOnClickListener(v -> {
             if (product == null) return;
@@ -248,6 +256,7 @@ public class ProductDetailActivity extends AppCompatActivity {
         tvSellerRating.setText("Chưa có đánh giá");
 
         boolean isOwner = viewModel.isOwner(product);
+        findViewById(R.id.btnFavorite).setVisibility(isOwner ? View.GONE : View.VISIBLE);
         layoutOwnerActions.setVisibility(isOwner ? View.VISIBLE : View.GONE);
         layoutBuyerActions.setVisibility(!isOwner && selling ? View.VISIBLE : View.GONE);
     }
