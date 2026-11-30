@@ -19,6 +19,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.efleamarket.R;
 import com.example.efleamarket.adapters.SelectedImageAdapter;
 import com.example.efleamarket.models.Category;
+import com.example.efleamarket.models.Product;
 import com.example.efleamarket.viewmodels.PostProductViewModel;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.MaterialAutoCompleteTextView;
@@ -27,7 +28,10 @@ import com.google.android.material.textfield.TextInputEditText;
 import java.util.ArrayList;
 import java.util.List;
 
+/** Màn hình ĐĂNG TIN và SỬA TIN (truyền EXTRA_EDIT_PRODUCT_ID để sửa). */
 public class PostProductActivity extends AppCompatActivity {
+
+    public static final String EXTRA_EDIT_PRODUCT_ID = "editProductId";
 
     private TextInputEditText etTitle, etPrice, etLocation, etDescription;
     private MaterialAutoCompleteTextView actCategory, actCondition;
@@ -60,6 +64,15 @@ public class PostProductActivity extends AppCompatActivity {
         setupDropdowns();
         setupEvents();
         observeViewModel();
+
+        // Chế độ sửa
+        String editId = getIntent().getStringExtra(EXTRA_EDIT_PRODUCT_ID);
+        if (editId != null && !editId.isEmpty()) {
+            TextView tvTitle = findViewById(R.id.tvScreenTitle);
+            if (tvTitle != null) tvTitle.setText("Sửa tin đăng");
+            btnSubmit.setText("Lưu thay đổi");
+            viewModel.startEdit(editId);
+        }
     }
 
     private void bindViews() {
@@ -134,6 +147,13 @@ public class PostProductActivity extends AppCompatActivity {
             actCategory.setSimpleItems(names);
         });
 
+        // Điền sẵn dữ liệu cũ (chế độ sửa) - chỉ 1 lần
+        viewModel.getPrefill().observe(this, p -> {
+            if (p == null) return;
+            fillForm(p);
+            viewModel.consumePrefill();
+        });
+
         viewModel.getSubmitting().observe(this, isSubmitting -> {
             boolean busy = Boolean.TRUE.equals(isSubmitting);
             layoutProgress.setVisibility(busy ? View.VISIBLE : View.GONE);
@@ -148,8 +168,18 @@ public class PostProductActivity extends AppCompatActivity {
             viewModel.clearMessage();
         });
 
+        viewModel.getCloseScreen().observe(this, close -> {
+            if (Boolean.TRUE.equals(close)) finish();
+        });
+
         viewModel.getCreatedProductId().observe(this, productId -> {
             if (productId == null) return;
+            if (viewModel.isEditMode()) {
+                // Sửa xong -> quay lại màn hình trước (chi tiết hoặc Tin đăng của tôi)
+                Toast.makeText(this, "Đã lưu thay đổi", Toast.LENGTH_SHORT).show();
+                finish();
+                return;
+            }
             Toast.makeText(this, "Đăng tin thành công!", Toast.LENGTH_SHORT).show();
             Intent intent = new Intent(this, ProductDetailActivity.class);
             intent.putExtra(ProductDetailActivity.EXTRA_PRODUCT_ID, productId);
@@ -158,9 +188,24 @@ public class PostProductActivity extends AppCompatActivity {
         });
     }
 
+    private void fillForm(Product p) {
+        etTitle.setText(p.getTitle());
+        etPrice.setText(String.valueOf((long) p.getPrice()));
+        etLocation.setText(p.getLocation());
+        etDescription.setText(p.getDescription());
+
+        String catName = viewModel.getPrefillCategoryName();
+        if (catName != null && !catName.isEmpty()) actCategory.setText(catName, false);
+
+        // Dữ liệu mẫu cũ có thể ghi tình trạng tự do -> chỉ điền nếu nằm trong danh sách
+        if (PostProductViewModel.CONDITIONS.contains(p.getCondition())) {
+            actCondition.setText(p.getCondition(), false);
+        }
+    }
+
     private void tryLeave() {
         if (viewModel.isSubmitting()) {
-            Toast.makeText(this, "Đang đăng tin, vui lòng chờ...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Đang xử lý, vui lòng chờ...", Toast.LENGTH_SHORT).show();
             return;
         }
         finish();

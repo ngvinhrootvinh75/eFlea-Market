@@ -64,9 +64,9 @@ public class MyProductsActivity extends AppCompatActivity {
 
             @Override
             public void onEdit(Product p) {
-                // Đợt 2 sẽ mở form sửa tin
-                Toast.makeText(MyProductsActivity.this,
-                        "Chức năng Sửa tin đang phát triển", Toast.LENGTH_SHORT).show();
+                Intent intent = new Intent(MyProductsActivity.this, PostProductActivity.class);
+                intent.putExtra(PostProductActivity.EXTRA_EDIT_PRODUCT_ID, p.getId());
+                startActivity(intent);
             }
 
             @Override

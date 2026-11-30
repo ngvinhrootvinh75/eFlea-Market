@@ -17,11 +17,14 @@ import com.google.firebase.auth.FirebaseUser;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
+/** Dùng cho cả ĐĂNG MỚI và SỬA tin. */
 public class PostProductViewModel extends AndroidViewModel {
 
     public static final int MAX_IMAGES = 5;
@@ -36,9 +39,17 @@ public class PostProductViewModel extends AndroidViewModel {
     private final MutableLiveData<String> progressText = new MutableLiveData<>("");
     private final MutableLiveData<String> message = new MutableLiveData<>();
     private final MutableLiveData<String> createdProductId = new MutableLiveData<>();
+    private final MutableLiveData<Product> prefill = new MutableLiveData<>();
+    private final MutableLiveData<Boolean> closeScreen = new MutableLiveData<>(false);
 
     private int selectedCategoryIndex = -1;
     private String sellerName;
+
+    // Chế độ sửa
+    private String editingId;
+    private Product editingProduct;
+    private boolean prefillDone = false;
+    private String prefillCategoryName = "";
 
     public PostProductViewModel(@NonNull Application application) {
         super(application);
@@ -52,12 +63,73 @@ public class PostProductViewModel extends AndroidViewModel {
     public LiveData<String> getProgressText() { return progressText; }
     public LiveData<String> getMessage() { return message; }
     public LiveData<String> getCreatedProductId() { return createdProductId; }
+    public LiveData<Product> getPrefill() { return prefill; }
+    public LiveData<Boolean> getCloseScreen() { return closeScreen; }
 
     public void clearMessage() { message.setValue(null); }
+    public void consumePrefill() { prefill.setValue(null); }
+    public String getPrefillCategoryName() { return prefillCategoryName; }
 
     public void setSelectedCategoryIndex(int index) { selectedCategoryIndex = index; }
-
     public boolean isSubmitting() { return Boolean.TRUE.equals(submitting.getValue()); }
+    public boolean isEditMode() { return editingId != null; }
+
+    // ===== Chế độ sửa =====
+
+    /** Tải tin cũ để điền sẵn vào form. Gọi 1 lần khi mở màn hình. */
+    public void startEdit(String productId) {
+        if (productId == null || productId.equals(editingId)) return;
+        editingId = productId;
+        submitting.setValue(true);
+        progressText.setValue("Đang tải tin đăng...");
+
+        repo.getProductById(productId, new ProductRepository.Callback<Product>() {
+            @Override
+            public void onSuccess(Product p) {
+                submitting.setValue(false);
+                FirebaseUser me = FirebaseAuth.getInstance().getCurrentUser();
+                if (me == null || !me.getUid().equals(p.getSellerId())) {
+                    message.setValue("Bạn không có quyền sửa tin này");
+                    closeScreen.setValue(true);
+                    return;
+                }
+                editingProduct = p;
+
+                List<Uri> uris = new ArrayList<>();
+                if (p.getImages() != null) {
+                    for (String url : p.getImages()) uris.add(Uri.parse(url));
+                }
+                if (uris.isEmpty() && p.getCoverImage() != null) uris.add(Uri.parse(p.getCoverImage()));
+                images.setValue(uris);
+
+                tryPrefill();
+            }
+
+            @Override
+            public void onError(String msg) {
+                submitting.setValue(false);
+                message.setValue("Không tải được tin: " + msg);
+                closeScreen.setValue(true);
+            }
+        });
+    }
+
+    /** Chỉ điền form khi đã có cả tin cũ lẫn danh sách danh mục. */
+    private void tryPrefill() {
+        if (prefillDone || editingProduct == null) return;
+        List<Category> cats = categories.getValue();
+        if (cats == null || cats.isEmpty()) return; // chờ danh mục tải xong
+
+        for (int i = 0; i < cats.size(); i++) {
+            if (cats.get(i).getId() != null && cats.get(i).getId().equals(editingProduct.getCategoryId())) {
+                selectedCategoryIndex = i;
+                prefillCategoryName = cats.get(i).getName();
+                break;
+            }
+        }
+        prefillDone = true;
+        prefill.setValue(editingProduct);
+    }
 
     // ===== Ảnh =====
 
@@ -88,7 +160,7 @@ public class PostProductViewModel extends AndroidViewModel {
         return list != null ? list : new ArrayList<>();
     }
 
-    // ===== Đăng tin =====
+    // ===== Lưu (đăng mới hoặc cập nhật) =====
 
     public void submit(String title, String priceText, String condition,
                        String description, String location) {
@@ -115,50 +187,77 @@ public class PostProductViewModel extends AndroidViewModel {
 
         FirebaseUser me = FirebaseAuth.getInstance().getCurrentUser();
         if (me == null) {
-            message.setValue("Bạn cần đăng nhập để đăng tin");
+            message.setValue("Bạn cần đăng nhập");
             return;
         }
 
-        Product p = new Product();
-        p.setTitle(title);
-        p.setPrice(Long.parseLong(digits));
-        p.setCategoryId(cats.get(selectedCategoryIndex).getId());
-        p.setCondition(condition);
-        p.setDescription(description);
-        p.setLocation(location);
-        p.setKeywords(buildKeywords(title));
-        p.setSellerId(me.getUid());
-        p.setSellerName(resolveSellerName(me));
-        p.setStatus(Product.STATUS_SELLING); // Tạm thời; khi có Admin sẽ đổi sang PENDING
+        long price = Long.parseLong(digits);
+        String categoryId = cats.get(selectedCategoryIndex).getId();
+        List<String> keywords = buildKeywords(title);
+
+        ProductRepository.ProgressCallback<String> callback = new ProductRepository.ProgressCallback<String>() {
+            @Override
+            public void onProgress(String text) {
+                progressText.setValue(text);
+            }
+
+            @Override
+            public void onSuccess(String productId) {
+                submitting.setValue(false);
+                createdProductId.setValue(productId);
+            }
+
+            @Override
+            public void onError(String msg) {
+                submitting.setValue(false);
+                message.setValue((isEditMode() ? "Lưu thất bại: " : "Đăng tin thất bại: ") + msg);
+            }
+        };
 
         submitting.setValue(true);
-        repo.createProduct(getApplication(), currentImages(), p,
-                new ProductRepository.ProgressCallback<String>() {
-                    @Override
-                    public void onProgress(String text) {
-                        progressText.setValue(text);
-                    }
 
-                    @Override
-                    public void onSuccess(String productId) {
-                        submitting.setValue(false);
-                        createdProductId.setValue(productId);
-                    }
-
-                    @Override
-                    public void onError(String msg) {
-                        submitting.setValue(false);
-                        message.setValue("Đăng tin thất bại: " + msg);
-                    }
-                });
+        if (isEditMode()) {
+            // SỬA: chỉ cập nhật các trường người dùng được đổi
+            Map<String, Object> fields = new HashMap<>();
+            fields.put("title", title);
+            fields.put("price", price);
+            fields.put("categoryId", categoryId);
+            fields.put("condition", condition);
+            fields.put("description", description);
+            fields.put("location", location);
+            fields.put("keywords", keywords);
+            repo.updateProduct(getApplication(), editingId, currentImages(), fields, callback);
+        } else {
+            // ĐĂNG MỚI
+            Product p = new Product();
+            p.setTitle(title);
+            p.setPrice(price);
+            p.setCategoryId(categoryId);
+            p.setCondition(condition);
+            p.setDescription(description);
+            p.setLocation(location);
+            p.setKeywords(keywords);
+            p.setSellerId(me.getUid());
+            p.setSellerName(resolveSellerName(me));
+            p.setStatus(Product.STATUS_SELLING); // Tạm thời; khi có Admin sẽ đổi sang PENDING
+            repo.createProduct(getApplication(), currentImages(), p, callback);
+        }
     }
 
     // ===== Hỗ trợ =====
 
     private void loadCategories() {
         repo.getCategories(new ProductRepository.Callback<List<Category>>() {
-            @Override public void onSuccess(List<Category> data) { categories.setValue(data); }
-            @Override public void onError(String msg) { message.setValue("Lỗi tải danh mục: " + msg); }
+            @Override
+            public void onSuccess(List<Category> data) {
+                categories.setValue(data);
+                tryPrefill();
+            }
+
+            @Override
+            public void onError(String msg) {
+                message.setValue("Lỗi tải danh mục: " + msg);
+            }
         });
     }
 
@@ -172,7 +271,9 @@ public class PostProductViewModel extends AndroidViewModel {
                     sellerName = s.getFullName();
                 }
             }
-            @Override public void onError(String msg) { /* dùng tên dự phòng */ }
+
+            @Override
+            public void onError(String msg) { /* dùng tên dự phòng */ }
         });
     }
 

@@ -77,7 +77,12 @@ public class ProductDetailActivity extends AppCompatActivity {
 
         viewModel.load(productId);
     }
-
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        // Quay về từ màn hình Sửa tin -> tải lại thông tin mới
+        if (viewModel != null) viewModel.reload();
+    }
     private void bindViews() {
         rvImages = findViewById(R.id.rvImages);
         tvImageCounter = findViewById(R.id.tvImageCounter);
@@ -205,8 +210,12 @@ public class ProductDetailActivity extends AppCompatActivity {
             CreateTransactionActivity.start(this, product.getId(), myUid, product.getSellerId());
         });
 
-        findViewById(R.id.btnEditProduct).setOnClickListener(v ->
-                Toast.makeText(this, "Chức năng Sửa tin đang phát triển", Toast.LENGTH_SHORT).show());
+        findViewById(R.id.btnEditProduct).setOnClickListener(v -> {
+            if (product == null) return;
+            Intent intent = new Intent(this, PostProductActivity.class);
+            intent.putExtra(PostProductActivity.EXTRA_EDIT_PRODUCT_ID, product.getId());
+            startActivity(intent);
+        });
 
         cardSeller.setOnClickListener(v -> openSellerProfile());
     }

@@ -47,7 +47,11 @@ public class ProductDetailViewModel extends ViewModel {
             }
         });
     }
-
+    public void reload() {
+        String id = loadedId;
+        loadedId = null;
+        if (id != null) load(id);
+    }
     /** Người đang đăng nhập có phải chủ tin đăng không. */
     public boolean isOwner(Product p) {
         FirebaseUser me = FirebaseAuth.getInstance().getCurrentUser();
