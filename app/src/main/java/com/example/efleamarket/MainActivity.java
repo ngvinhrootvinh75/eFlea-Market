@@ -18,7 +18,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
-
+import com.example.efleamarket.activities.FavoritesActivity;
 import com.example.efleamarket.activities.ChatListActivity;
 import com.example.efleamarket.activities.NotificationsActivity;
 import com.example.efleamarket.activities.PostProductActivity;
@@ -31,7 +31,7 @@ import com.example.efleamarket.models.Product;
 import com.example.efleamarket.utils.BadgeHelper;
 import com.example.efleamarket.utils.DataSeeder;
 import com.example.efleamarket.viewmodels.HomeViewModel;
-
+import com.example.efleamarket.activities.SearchActivity;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -170,8 +170,7 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.navHome).setOnClickListener(v -> viewModel.showAll());
 
         findViewById(R.id.navFavorites).setOnClickListener(v ->
-                Toast.makeText(this, "Chức năng Yêu thích đang phát triển", Toast.LENGTH_SHORT).show());
-
+                startActivity(new Intent(this, FavoritesActivity.class)));
         findViewById(R.id.navPost).setOnClickListener(v ->
                 startActivity(new Intent(this, PostProductActivity.class)));
 
@@ -180,5 +179,7 @@ public class MainActivity extends AppCompatActivity {
 
         findViewById(R.id.navProfile).setOnClickListener(v ->
                 startActivity(new Intent(MainActivity.this, ProfileActivity.class)));
+        findViewById(R.id.cardSearch).setOnClickListener(v ->
+                startActivity(new Intent(this, SearchActivity.class)));
     }
 }
