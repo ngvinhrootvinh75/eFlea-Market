@@ -552,6 +552,152 @@
                                 android:textStyle="bold"
                                 android:visibility="gone"
                                 app:cornerRadius="12dp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnNotReceived"
+                                style="?attr/materialButtonOutlinedStyle"
+                                android:layout_width="match_parent"
+                                android:layout_height="44dp"
+                                android:layout_marginTop="10dp"
+                                android:text="CHƯA NHẬN ĐƯỢC HÀNG"
+                                android:textColor="#DC2626"
+                                android:textStyle="bold"
+                                android:visibility="gone"
+                                app:cornerRadius="10dp"
+                                app:strokeColor="#FCA5A5"
+                                app:strokeWidth="1dp" />
+
+                            <TextView
+                                android:id="@+id/tvAutoReceive"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="10dp"
+                                android:background="#FFFFFF"
+                                android:lineSpacingExtra="2dp"
+                                android:padding="10dp"
+                                android:textColor="#B45309"
+                                android:textSize="13sp"
+                                android:visibility="gone" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/cardPayment"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:background="#ECF7F4"
+                            android:orientation="vertical"
+                            android:padding="12dp"
+                            android:visibility="gone">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Thanh toán"
+                                android:textColor="#0F766E"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvPayStatus"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+
+                            <ImageView
+                                android:id="@+id/ivQr"
+                                android:layout_width="240dp"
+                                android:layout_height="wrap_content"
+                                android:layout_gravity="center_horizontal"
+                                android:layout_marginTop="8dp"
+                                android:adjustViewBounds="true"
+                                android:background="#FFFFFF"
+                                android:contentDescription="Mã QR chuyển khoản"
+                                android:minHeight="240dp"
+                                android:visibility="gone" />
+
+                            <TextView
+                                android:id="@+id/tvPayInfo"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:background="?attr/selectableItemBackground"
+                                android:lineSpacingExtra="2dp"
+                                android:textColor="#0F172A"
+                                android:textSize="14sp"
+                                android:visibility="gone" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnChooseQr"
+                                android:layout_width="match_parent"
+                                android:layout_height="46dp"
+                                android:layout_marginTop="10dp"
+                                android:backgroundTint="#0F766E"
+                                android:text="CHUYỂN KHOẢN QR"
+                                android:textColor="#FFFFFF"
+                                android:textStyle="bold"
+                                android:visibility="gone"
+                                app:cornerRadius="10dp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnChooseCod"
+                                style="?attr/materialButtonOutlinedStyle"
+                                android:layout_width="match_parent"
+                                android:layout_height="46dp"
+                                android:layout_marginTop="10dp"
+                                android:text="THANH TOÁN KHI NHẬN HÀNG"
+                                android:textColor="#0F766E"
+                                android:textStyle="bold"
+                                android:visibility="gone"
+                                app:cornerRadius="10dp"
+                                app:strokeColor="#0F766E"
+                                app:strokeWidth="1dp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnBuyerPaid"
+                                android:layout_width="match_parent"
+                                android:layout_height="46dp"
+                                android:layout_marginTop="10dp"
+                                android:backgroundTint="#0F766E"
+                                android:text="TÔI ĐÃ CHUYỂN KHOẢN"
+                                android:textColor="#FFFFFF"
+                                android:textStyle="bold"
+                                android:visibility="gone"
+                                app:cornerRadius="10dp" />
+
+                            <LinearLayout
+                                android:id="@+id/layoutConfirmPay"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="10dp"
+                                android:orientation="vertical"
+                                android:visibility="gone">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnPayConfirm"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="46dp"
+                                    android:backgroundTint="#0F766E"
+                                    android:text="ĐÃ NHẬN TIỀN"
+                                    android:textColor="#FFFFFF"
+                                    android:textStyle="bold"
+                                    app:cornerRadius="10dp" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnPayNotReceived"
+                                    style="?attr/materialButtonOutlinedStyle"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="46dp"
+                                    android:layout_marginTop="10dp"
+                                    android:text="CHƯA NHẬN ĐƯỢC TIỀN"
+                                    android:textColor="#DC2626"
+                                    android:textStyle="bold"
+                                    app:cornerRadius="10dp"
+                                    app:strokeColor="#FCA5A5"
+                                    app:strokeWidth="1dp" />
+                            </LinearLayout>
                         </LinearLayout>
 
                         <com.google.android.material.button.MaterialButton

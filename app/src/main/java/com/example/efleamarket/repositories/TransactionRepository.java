@@ -3,6 +3,7 @@ package com.example.efleamarket.repositories;
 import com.example.efleamarket.models.Chat;
 import com.example.efleamarket.models.MeetingPlace;
 import com.example.efleamarket.models.Message;
+import com.example.efleamarket.models.PaymentInfo;
 import com.example.efleamarket.models.Product;
 import com.example.efleamarket.models.ShippingAddress;
 import com.example.efleamarket.models.TrackingEvent;
@@ -18,7 +19,7 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.WriteBatch;
-
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
@@ -43,6 +44,9 @@ public class TransactionRepository {
     private static final String COL_TRACKING = "tracking";
     private static final String COL_PRODUCTS = "products";
     private static final String COL_USERS = "users";
+    private static final String COL_PAYOUT = "payout";
+    private static final String DOC_BANK = "bank";
+    private static final String PAY_PREFIX = "EFLEA";
     public static final double MAX_PRICE = 10_000_000_000d;
     public static final int MAX_NOTE = 300;
     public static final int MAX_PLACE_NAME = 100;
@@ -296,6 +300,39 @@ public class TransactionRepository {
         }, cb);
     }
 
+    public void reportNotReceived(Chat chat, Transaction t, Callback<Void> cb) {
+        String uid = myUid();
+        String err = checkChat(chat, uid);
+        if (err != null) { cb.onError(err); return; }
+        if (t == null || !t.canReportNotReceived(uid)) { cb.onError("Chỉ báo chưa nhận được hàng 1 lần"); return; }
+
+        Map<String, Object> upd = base(uid);
+        upd.put("notReceivedAt", FieldValue.serverTimestamp());
+
+        String text = "Người mua báo chưa nhận được hàng. Hạn tự xác nhận được gia hạn thêm 3 ngày, người bán vui lòng kiểm tra lại đơn";
+        commit(chat, uid, text, batch -> batch.update(txRef(chat), upd), cb);
+    }
+
+    public void autoComplete(Chat chat, Transaction t, Callback<Void> cb) {
+        String uid = myUid();
+        String err = checkChat(chat, uid);
+        if (err != null) { cb.onError(err); return; }
+        if (t == null || !t.canAutoComplete(uid)) { cb.onError("Chưa đến hạn tự xác nhận"); return; }
+
+        Map<String, Object> upd = base(uid);
+        upd.put("status", Transaction.STATUS_COMPLETED);
+        upd.put("shipStep", Transaction.SHIP_RECEIVED);
+        upd.put("receivedAt", FieldValue.serverTimestamp());
+        upd.put("autoReceived", true);
+
+        DocumentReference productRef = db.collection(COL_PRODUCTS).document(t.getProductId());
+        String text = "Đã quá 3 ngày kể từ khi giao, hệ thống tự xác nhận người mua đã nhận hàng. Giao dịch hoàn tất";
+        commit(chat, uid, text, batch -> {
+            batch.update(txRef(chat), upd);
+            batch.update(productRef, "status", Product.STATUS_SOLD);
+        }, cb);
+    }
+
     public void loadMyContact(Callback<String[]> cb) {
         String uid = myUid();
         if (uid == null) { cb.onError("Bạn chưa đăng nhập"); return; }
@@ -310,6 +347,139 @@ public class TransactionRepository {
                     cb.onSuccess(new String[]{name, phone});
                 })
                 .addOnFailureListener(e -> cb.onError(e.getMessage()));
+    }
+
+    public void chooseQr(Chat chat, Transaction t, Callback<Void> cb) {
+        String uid = myUid();
+        String err = checkChat(chat, uid);
+        if (err != null) { cb.onError(err); return; }
+        if (t == null || !t.canChooseQr(uid)) { cb.onError("Không thể chọn chuyển khoản lúc này"); return; }
+
+        loadBank(t.getSellerId(), new Callback<PaymentInfo>() {
+            @Override public void onSuccess(PaymentInfo bank) {
+                if (bank == null || bank.getBankBin() == null || bank.getAccountNo() == null) {
+                    cb.onError("Người bán chưa thêm tài khoản nhận tiền");
+                    return;
+                }
+                PaymentInfo p = new PaymentInfo(bank.getBankBin(), bank.getBankName(), bank.getAccountNo(),
+                        bank.getAccountName(), t.getOfferedPrice(), PAY_PREFIX + shortId(chat.getId()));
+
+                Map<String, Object> upd = base(uid);
+                upd.put("payment", p.toMap());
+                upd.put("paymentMethod", Transaction.METHOD_QR);
+                upd.put("paymentStatus", Transaction.PAY_REQUESTED);
+
+                String text = "Người mua chọn chuyển khoản qua mã QR " + ChatFormat.price(p.getAmount());
+                commit(chat, uid, text, batch -> batch.update(txRef(chat), upd), cb);
+            }
+            @Override public void onError(String message) { cb.onError(message); }
+        });
+    }
+
+    public void chooseCod(Chat chat, Transaction t, Callback<Void> cb) {
+        String uid = myUid();
+        String err = checkChat(chat, uid);
+        if (err != null) { cb.onError(err); return; }
+        if (t == null || !t.canChooseCod(uid)) { cb.onError("Không thể chọn thanh toán khi nhận hàng lúc này"); return; }
+
+        Map<String, Object> upd = base(uid);
+        upd.put("paymentMethod", Transaction.METHOD_COD);
+        upd.put("paymentStatus", Transaction.PAY_COD);
+
+        String text = "Người mua chọn thanh toán khi nhận hàng " + ChatFormat.price(t.getOfferedPrice());
+        commit(chat, uid, text, batch -> batch.update(txRef(chat), upd), cb);
+    }
+
+    public void markBuyerPaid(Chat chat, Transaction t, Callback<Void> cb) {
+        String uid = myUid();
+        String err = checkChat(chat, uid);
+        if (err != null) { cb.onError(err); return; }
+        if (t == null || !t.canMarkPaid(uid)) { cb.onError("Không thể báo đã chuyển lúc này"); return; }
+
+        Map<String, Object> upd = base(uid);
+        upd.put("paymentStatus", Transaction.PAY_BUYER_PAID);
+        upd.put("buyerPaidAt", FieldValue.serverTimestamp());
+
+        String text = "Người mua báo đã chuyển khoản " + ChatFormat.price(t.getPayment().getAmount());
+        commit(chat, uid, text, batch -> batch.update(txRef(chat), upd), cb);
+    }
+
+    public void confirmPaid(Chat chat, Transaction t, boolean received, Callback<Void> cb) {
+        String uid = myUid();
+        String err = checkChat(chat, uid);
+        if (err != null) { cb.onError(err); return; }
+        if (t == null || !t.canConfirmPaid(uid)) { cb.onError("Chỉ người bán xác nhận đã nhận tiền"); return; }
+        boolean cod = Transaction.PAY_COD.equals(t.getPaymentStatus());
+        if (!received && cod) { cb.onError("Thanh toán khi nhận hàng chưa cần xác nhận"); return; }
+
+        Map<String, Object> upd = base(uid);
+        String text;
+        if (received) {
+            upd.put("paymentStatus", Transaction.PAY_CONFIRMED);
+            upd.put("paidAt", FieldValue.serverTimestamp());
+            text = (cod ? "Người bán xác nhận đã nhận tiền mặt " : "Người bán xác nhận đã nhận ")
+                    + ChatFormat.price(t.getOfferedPrice());
+        } else {
+            upd.put("paymentStatus", Transaction.PAY_REQUESTED);
+            text = "Người bán chưa nhận được tiền, vui lòng kiểm tra lại giao dịch chuyển khoản";
+        }
+        commit(chat, uid, text, batch -> batch.update(txRef(chat), upd), cb);
+    }
+
+    public void loadBank(String uid, Callback<PaymentInfo> cb) {
+        if (uid == null || uid.isEmpty()) { cb.onSuccess(null); return; }
+        bankRef(uid).get()
+                .addOnSuccessListener(doc -> cb.onSuccess(doc.exists() ? doc.toObject(PaymentInfo.class) : null))
+                .addOnFailureListener(e -> cb.onError(e.getMessage()));
+    }
+
+    public void saveMyBank(PaymentInfo raw, Callback<PaymentInfo> cb) {
+        String uid = myUid();
+        if (uid == null) { cb.onError("Bạn chưa đăng nhập"); return; }
+
+        String bin = raw == null ? null : raw.getBankBin();
+        String bankName = raw == null || raw.getBankName() == null ? "" : raw.getBankName().trim();
+        String acc = raw == null || raw.getAccountNo() == null ? "" : raw.getAccountNo().replaceAll("[^0-9]", "");
+        String name = normalizeName(raw == null ? "" : raw.getAccountName());
+        if (bin == null || !bin.matches("^[0-9]{6}$") || bankName.isEmpty()) { cb.onError("Vui lòng chọn ngân hàng trong danh sách"); return; }
+        if (!acc.matches("^[0-9]{6,19}$")) { cb.onError("Số tài khoản không hợp lệ"); return; }
+        if (!name.matches("^[A-Z ]{2,50}$")) { cb.onError("Tên chủ tài khoản không hợp lệ"); return; }
+        bankName = cut(bankName, 40);
+
+        Map<String, Object> m = new HashMap<>();
+        m.put("bankBin", bin);
+        m.put("bankName", bankName);
+        m.put("accountNo", acc);
+        m.put("accountName", name);
+
+        PaymentInfo clean = new PaymentInfo(bin, bankName, acc, name, 0, "");
+        bankRef(uid).set(m)
+                .addOnSuccessListener(v -> cb.onSuccess(clean))
+                .addOnFailureListener(e -> cb.onError(e.getMessage()));
+    }
+
+    public void deleteMyBank(Callback<Void> cb) {
+        String uid = myUid();
+        if (uid == null) { cb.onError("Bạn chưa đăng nhập"); return; }
+        bankRef(uid).delete()
+                .addOnSuccessListener(v -> cb.onSuccess(null))
+                .addOnFailureListener(e -> cb.onError(e.getMessage()));
+    }
+
+    private DocumentReference bankRef(String uid) {
+        return db.collection(COL_USERS).document(uid).collection(COL_PAYOUT).document(DOC_BANK);
+    }
+
+    private static String normalizeName(String raw) {
+        if (raw == null) return "";
+        String s = raw.replace('Đ', 'D').replace('đ', 'd');
+        s = Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        return s.toUpperCase().replaceAll("[^A-Z ]", "").replaceAll("\\s+", " ").trim();
+    }
+
+    private static String shortId(String id) {
+        String s = id == null ? "" : id.replaceAll("[^A-Za-z0-9]", "").toUpperCase();
+        return s.length() > 6 ? s.substring(s.length() - 6) : s;
     }
 
     private void changeStatus(Chat chat, String uid, String status, String text, Callback<Void> cb) {

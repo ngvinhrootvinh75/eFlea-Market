@@ -6,14 +6,16 @@ import androidx.lifecycle.ViewModel;
 
 import com.example.efleamarket.models.Chat;
 import com.example.efleamarket.models.MeetingPlace;
+import com.example.efleamarket.models.PaymentInfo;
 import com.example.efleamarket.models.ShippingAddress;
+import com.example.efleamarket.models.TrackingEvent;
 import com.example.efleamarket.models.Transaction;
 import com.example.efleamarket.repositories.ChatRepository;
 import com.example.efleamarket.repositories.TransactionRepository;
 import com.google.firebase.firestore.ListenerRegistration;
-import com.example.efleamarket.models.TrackingEvent;
-import java.util.List;
+
 import java.util.Date;
+import java.util.List;
 
 public class CreateTransactionViewModel extends ViewModel {
     private interface Action {
@@ -33,9 +35,12 @@ public class CreateTransactionViewModel extends ViewModel {
     private final MutableLiveData<Boolean> closeScreen = new MutableLiveData<>(false);
     private final MutableLiveData<List<TrackingEvent>> tracking = new MutableLiveData<>();
     private final MutableLiveData<String[]> myContact = new MutableLiveData<>();
+    private final MutableLiveData<PaymentInfo> sellerBank = new MutableLiveData<>();
+    private final MutableLiveData<Boolean> sellerBankLoaded = new MutableLiveData<>(false);
     private ListenerRegistration trackReg;
     private boolean started;
-    private boolean chatLoaded, txLoaded;
+    private boolean chatLoaded, txLoaded, bankRequested;
+    private boolean autoRequested;
     private ListenerRegistration chatReg, txReg;
 
     public LiveData<Chat> getChat() { return chat; }
@@ -48,6 +53,8 @@ public class CreateTransactionViewModel extends ViewModel {
     public LiveData<Boolean> getCloseScreen() { return closeScreen; }
     public LiveData<List<TrackingEvent>> getTracking() { return tracking; }
     public LiveData<String[]> getMyContact() { return myContact; }
+    public LiveData<PaymentInfo> getSellerBank() { return sellerBank; }
+    public LiveData<Boolean> getSellerBankLoaded() { return sellerBankLoaded; }
     public String myUid() { return chatRepo.currentUid(); }
 
     public void start(String productId, String buyerId) {
@@ -59,6 +66,7 @@ public class CreateTransactionViewModel extends ViewModel {
             chatRepo.getOrCreateChat(productId, new ChatRepository.Callback<Chat>() {
                 @Override public void onSuccess(Chat c) {
                     chat.setValue(c);
+                    if (!bankRequested) loadSellerBank();
                     attach(c.getId());
                 }
                 @Override public void onError(String message) {
@@ -77,6 +85,7 @@ public class CreateTransactionViewModel extends ViewModel {
                 chat.setValue(c);
                 chatLoaded = true;
                 updateLoading();
+                if (!bankRequested) loadSellerBank();
             }
             @Override public void onError(String message) {
                 chatLoaded = true;
@@ -106,6 +115,21 @@ public class CreateTransactionViewModel extends ViewModel {
 
     private void updateLoading() {
         loading.setValue(!(chatLoaded && txLoaded));
+    }
+
+    public void loadSellerBank() {
+        Chat c = chat.getValue();
+        if (c == null || c.getSellerId() == null) return;
+        bankRequested = true;
+        txRepo.loadBank(c.getSellerId(), new TransactionRepository.Callback<PaymentInfo>() {
+            @Override public void onSuccess(PaymentInfo data) {
+                sellerBank.setValue(data);
+                sellerBankLoaded.setValue(true);
+            }
+            @Override public void onError(String message) {
+                sellerBankLoaded.setValue(true);
+            }
+        });
     }
 
     public void submit(String priceText, String note) {
@@ -186,8 +210,40 @@ public class CreateTransactionViewModel extends ViewModel {
         run((c, t) -> txRepo.confirmReceived(c, t, actionCallback("Đã xác nhận nhận hàng")));
     }
 
+    public void reportNotReceived() {
+        run((c, t) -> txRepo.reportNotReceived(c, t, actionCallback("Đã báo người bán, hạn được gia hạn thêm 3 ngày")));
+    }
+
+    public void autoCompleteIfDue() {
+        Chat c = chat.getValue();
+        Transaction t = transaction.getValue();
+        if (autoRequested || c == null || t == null || !t.canAutoComplete(myUid())) return;
+        autoRequested = true;
+        txRepo.autoComplete(c, t, new TransactionRepository.Callback<Void>() {
+            @Override public void onSuccess(Void v) { info.setValue("Đơn hàng đã tự động hoàn tất"); }
+            @Override public void onError(String message) { }
+        });
+    }
+
     public void addTracking(String text) {
         run((c, t) -> txRepo.addTracking(c, t, text, actionCallback("Đã cập nhật hành trình")));
+    }
+
+    public void chooseQr() {
+        run((c, t) -> txRepo.chooseQr(c, t, actionCallback("Đã chọn chuyển khoản QR")));
+    }
+
+    public void chooseCod() {
+        run((c, t) -> txRepo.chooseCod(c, t, actionCallback("Đã chọn thanh toán khi nhận hàng")));
+    }
+
+    public void markBuyerPaid() {
+        run((c, t) -> txRepo.markBuyerPaid(c, t, actionCallback("Đã báo người bán")));
+    }
+
+    public void confirmPaid(boolean received) {
+        run((c, t) -> txRepo.confirmPaid(c, t, received,
+                actionCallback(received ? "Đã xác nhận nhận tiền" : "Đã báo chưa nhận được tiền")));
     }
 
     public void loadMyContact() {

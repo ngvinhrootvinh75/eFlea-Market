@@ -31,6 +31,7 @@ import com.example.efleamarket.repositories.UserRepository;
 import com.example.efleamarket.utils.AccentInsensitiveAdapter;
 import com.example.efleamarket.utils.AvatarUtils;
 import com.example.efleamarket.utils.BadgeHelper;
+import com.example.efleamarket.utils.BankList;
 import com.example.efleamarket.utils.LoadingDialog;
 import com.google.android.gms.tasks.Tasks;
 import com.google.android.material.imageview.ShapeableImageView;
@@ -52,6 +53,7 @@ import org.json.JSONObject;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -71,9 +73,10 @@ public class EditProfileActivity extends AppCompatActivity {
 
     private ShapeableImageView ivAvatar;
     private TextInputLayout tilFullName, tilUsername, tilBio, tilPhone, tilDob, tilCity, tilWard;
+    private TextInputLayout tilBank, tilAccountNo, tilAccountName;
     private TextInputEditText etFullName, etUsername, etBio, etPhone, etEmail, etDob;
-    private TextInputEditText etStreet;
-    private MaterialAutoCompleteTextView actvCity, actvWard;
+    private TextInputEditText etStreet, etAccountNo, etAccountName;
+    private MaterialAutoCompleteTextView actvCity, actvWard, actvBank;
     private List<String> provinces;
     private Map<String, List<String>> wardsByProvince = new LinkedHashMap<>();
     private List<String> currentWards = Collections.emptyList();
@@ -94,13 +97,15 @@ public class EditProfileActivity extends AppCompatActivity {
 
     private FirebaseFirestore db;
     private FirebaseUser currentUser;
-    private DocumentReference userRef, privateRef;
+    private DocumentReference userRef, privateRef, bankRef;
 
     private String originalPhone = "";
     private String originalUsername = "";
     private Calendar selectedDob = null;
     private boolean dataLoaded = false;
     private boolean userDocExists = false;
+    private boolean hadBank = false;
+    private Map<String, Object> pendingBank = null;
     private String initialSnapshot = "";
 
     @Override
@@ -120,6 +125,7 @@ public class EditProfileActivity extends AppCompatActivity {
         db = FirebaseFirestore.getInstance();
         userRef = db.collection("users").document(currentUser.getUid());
         privateRef = userRef.collection("private").document("info");
+        bankRef = userRef.collection("payout").document("bank");
         loadingDialog = new LoadingDialog(this);
 
         bindViews();
@@ -127,14 +133,13 @@ public class EditProfileActivity extends AppCompatActivity {
         btnChangeAvatar.setOnClickListener(v -> openAvatarPicker());
         btnCancel.setOnClickListener(v -> confirmExit());
 
-        findViewById(R.id.btnNotification).setOnClickListener(v ->
-                Toast.makeText(this, "Chức năng Thông báo đang phát triển", Toast.LENGTH_SHORT).show());
         setupBottomNav();
         btnSave.setOnClickListener(v -> validateAndSave());
         etDob.setOnClickListener(v -> showDatePicker());
         tilDob.setEndIconOnClickListener(v -> showDatePicker());
 
         setupProvinceDropdown();
+        setupBankDropdown();
 
         getOnBackPressedDispatcher().addCallback(this,
                 new androidx.activity.OnBackPressedCallback(true) {
@@ -156,6 +161,9 @@ public class EditProfileActivity extends AppCompatActivity {
         tilDob = findViewById(R.id.tilDob);
         tilCity = findViewById(R.id.tilCity);
         tilWard = findViewById(R.id.tilWard);
+        tilBank = findViewById(R.id.tilBank);
+        tilAccountNo = findViewById(R.id.tilAccountNo);
+        tilAccountName = findViewById(R.id.tilAccountName);
         etFullName = findViewById(R.id.etFullName);
         etUsername = findViewById(R.id.etUsername);
         etBio = findViewById(R.id.etBio);
@@ -163,8 +171,11 @@ public class EditProfileActivity extends AppCompatActivity {
         etEmail = findViewById(R.id.etEmail);
         etDob = findViewById(R.id.etDob);
         etStreet = findViewById(R.id.etStreet);
+        etAccountNo = findViewById(R.id.etAccountNo);
+        etAccountName = findViewById(R.id.etAccountName);
         actvCity = findViewById(R.id.actvCity);
         actvWard = findViewById(R.id.actvWard);
+        actvBank = findViewById(R.id.actvBank);
         rgGender = findViewById(R.id.rgGender);
         btnSave = findViewById(R.id.btnSave);
         btnCancel = findViewById(R.id.btnCancel);
@@ -176,14 +187,16 @@ public class EditProfileActivity extends AppCompatActivity {
         loadingDialog.show();
         etEmail.setText(currentUser.getEmail() != null ? currentUser.getEmail() : "");
 
-        Tasks.whenAllSuccess(userRef.get(), privateRef.get())
+        Tasks.whenAllSuccess(userRef.get(), privateRef.get(), bankRef.get())
                 .addOnSuccessListener(this, results -> {
                     loadingDialog.dismiss();
                     DocumentSnapshot userDoc = (DocumentSnapshot) results.get(0);
                     DocumentSnapshot privateDoc = (DocumentSnapshot) results.get(1);
+                    DocumentSnapshot bankDoc = (DocumentSnapshot) results.get(2);
                     userDocExists = userDoc.exists();
                     fillPublic(userDoc);
                     fillPrivate(privateDoc, userDoc);
+                    fillBank(bankDoc);
                     dataLoaded = true;
                     initialSnapshot = currentFormSnapshot();
                 })
@@ -256,6 +269,14 @@ public class EditProfileActivity extends AppCompatActivity {
         }
     }
 
+    private void fillBank(DocumentSnapshot doc) {
+        hadBank = doc.exists();
+        if (!hadBank) return;
+        actvBank.setText(nn(doc.getString("bankName")), false);
+        etAccountNo.setText(nn(doc.getString("accountNo")));
+        etAccountName.setText(nn(doc.getString("accountName")));
+    }
+
     private void setupProvinceDropdown() {
         provinces = Arrays.asList(getResources().getStringArray(R.array.vn_provinces));
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
@@ -274,6 +295,12 @@ public class EditProfileActivity extends AppCompatActivity {
         actvWard.setOnClickListener(v -> showAllWards());
         actvWard.setOnFocusChangeListener((v, hasFocus) -> { if (hasFocus) showAllWards(); });
         actvWard.setOnItemClickListener((parent, view, position, id) -> tilWard.setError(null));
+    }
+
+    private void setupBankDropdown() {
+        actvBank.setAdapter(new ArrayAdapter<>(this, R.layout.item_province, BankList.names()));
+        actvBank.setDropDownBackgroundResource(R.drawable.bg_dropdown_light);
+        actvBank.setOnItemClickListener((parent, view, position, id) -> tilBank.setError(null));
     }
 
     private void loadWardsFromAssets() {
@@ -438,6 +465,8 @@ public class EditProfileActivity extends AppCompatActivity {
             ok = false;
         }
 
+        if (!validateBank()) ok = false;
+
         if (!ok) return;
 
         btnSave.setEnabled(false);
@@ -447,6 +476,43 @@ public class EditProfileActivity extends AppCompatActivity {
         checkPhoneFree(phoneFinal,
                 () -> checkUnique("username", username, originalUsername, tilUsername, "Tên người dùng đã có người dùng",
                         () -> writeData(fullName, username, phoneFinal)));
+    }
+
+    private boolean validateBank() {
+        tilBank.setError(null);
+        tilAccountNo.setError(null);
+        tilAccountName.setError(null);
+        pendingBank = null;
+
+        String bankName = text(actvBank);
+        String accountNo = text(etAccountNo).replaceAll("[^0-9]", "");
+        String rawName = text(etAccountName);
+        if (bankName.isEmpty() && accountNo.isEmpty() && rawName.isEmpty()) return true;
+
+        boolean ok = true;
+        String bin = BankList.binOf(bankName);
+        if (bin == null || !bin.matches("^[0-9]{6}$")) {
+            tilBank.setError("Vui lòng chọn ngân hàng trong danh sách");
+            ok = false;
+        }
+        if (!accountNo.matches("^[0-9]{6,19}$")) {
+            tilAccountNo.setError("Số tài khoản gồm 6–19 chữ số");
+            ok = false;
+        }
+        String accountName = normalizeName(rawName);
+        if (!accountName.matches("^[A-Z ]{2,50}$")) {
+            tilAccountName.setError("Vui lòng nhập tên chủ tài khoản");
+            ok = false;
+        }
+        if (!ok) return false;
+
+        Map<String, Object> m = new HashMap<>();
+        m.put("bankBin", bin);
+        m.put("bankName", bankName.length() > 40 ? bankName.substring(0, 40) : bankName);
+        m.put("accountNo", accountNo);
+        m.put("accountName", accountName);
+        pendingBank = m;
+        return true;
     }
 
     private void checkPhoneFree(String phone, Runnable next) {
@@ -533,6 +599,9 @@ public class EditProfileActivity extends AppCompatActivity {
         batch.set(userRef, pub, SetOptions.merge());
         batch.set(privateRef, priv, SetOptions.merge());
 
+        if (pendingBank != null) batch.set(bankRef, pendingBank);
+        else if (hadBank) batch.delete(bankRef);
+
         String email = currentUser.getEmail();
         if (email != null && !email.isEmpty()) {
             if (!originalPhone.isEmpty() && !originalPhone.equals(phone)) {
@@ -549,6 +618,7 @@ public class EditProfileActivity extends AppCompatActivity {
                 .addOnSuccessListener(this, unused -> {
                     loadingDialog.dismiss();
                     userDocExists = true;
+                    hadBank = pendingBank != null;
                     Toast.makeText(this, "Đã lưu hồ sơ", Toast.LENGTH_SHORT).show();
                     finish();
                 })
@@ -642,7 +712,15 @@ public class EditProfileActivity extends AppCompatActivity {
                 text(etFullName), text(etUsername), text(etBio), text(etPhone),
                 getSelectedGender(), text(etDob),
                 text(etStreet), text(actvWard), text(actvCity),
+                text(actvBank), text(etAccountNo), text(etAccountName),
                 String.valueOf(newAvatarUrl)});
+    }
+
+    private static String normalizeName(String raw) {
+        if (raw == null) return "";
+        String s = raw.replace('Đ', 'D').replace('đ', 'd');
+        s = Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        return s.toUpperCase(Locale.ROOT).replaceAll("[^A-Z ]", "").replaceAll("\\s+", " ").trim();
     }
 
     private static String text(TextView et) {
