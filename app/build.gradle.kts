@@ -63,4 +63,8 @@ dependencies {
     androidTestImplementation(libs.ext.junit)
 
     implementation("org.osmdroid:osmdroid-android:6.1.20")
+
+    implementation("com.google.firebase:firebase-messaging")
+    implementation("androidx.work:work-runtime:2.10.0")
+    implementation("androidx.lifecycle:lifecycle-process:2.8.7")
 }
