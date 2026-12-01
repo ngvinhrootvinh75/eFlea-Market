@@ -1,6 +1,9 @@
 package com.example.efleamarket;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
@@ -9,7 +12,10 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -18,12 +24,14 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
-import com.example.efleamarket.activities.FavoritesActivity;
+
 import com.example.efleamarket.activities.ChatListActivity;
+import com.example.efleamarket.activities.FavoritesActivity;
 import com.example.efleamarket.activities.NotificationsActivity;
 import com.example.efleamarket.activities.PostProductActivity;
 import com.example.efleamarket.activities.ProductDetailActivity;
 import com.example.efleamarket.activities.ProfileActivity;
+import com.example.efleamarket.activities.SearchActivity;
 import com.example.efleamarket.adapters.CategoryAdapter;
 import com.example.efleamarket.adapters.ProductAdapter;
 import com.example.efleamarket.models.Category;
@@ -31,7 +39,7 @@ import com.example.efleamarket.models.Product;
 import com.example.efleamarket.utils.BadgeHelper;
 import com.example.efleamarket.utils.DataSeeder;
 import com.example.efleamarket.viewmodels.HomeViewModel;
-import com.example.efleamarket.activities.SearchActivity;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -49,12 +57,16 @@ public class MainActivity extends AppCompatActivity {
 
     private HomeViewModel viewModel;
 
+    private final ActivityResultLauncher<String> notifPermission =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> { });
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.home);
         BadgeHelper.bind(this);
+        askNotificationPermission();
         applySystemBarPadding();
 
         viewModel = new ViewModelProvider(this).get(HomeViewModel.class);
@@ -75,6 +87,14 @@ public class MainActivity extends AppCompatActivity {
         super.onRestart();
         // Quay về từ màn hình khác (VD: vừa đăng tin) -> tải lại danh sách
         viewModel.refresh();
+    }
+
+    private void askNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
+        }
     }
 
     private void applySystemBarPadding() {
@@ -167,10 +187,14 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.btnNotification).setOnClickListener(v ->
                 startActivity(new Intent(this, NotificationsActivity.class)));
 
+        findViewById(R.id.cardSearch).setOnClickListener(v ->
+                startActivity(new Intent(this, SearchActivity.class)));
+
         findViewById(R.id.navHome).setOnClickListener(v -> viewModel.showAll());
 
         findViewById(R.id.navFavorites).setOnClickListener(v ->
                 startActivity(new Intent(this, FavoritesActivity.class)));
+
         findViewById(R.id.navPost).setOnClickListener(v ->
                 startActivity(new Intent(this, PostProductActivity.class)));
 
@@ -179,7 +203,5 @@ public class MainActivity extends AppCompatActivity {
 
         findViewById(R.id.navProfile).setOnClickListener(v ->
                 startActivity(new Intent(MainActivity.this, ProfileActivity.class)));
-        findViewById(R.id.cardSearch).setOnClickListener(v ->
-                startActivity(new Intent(this, SearchActivity.class)));
     }
 }

@@ -7,7 +7,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
+        android:name=".EFleaApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -129,15 +132,25 @@
         <activity
             android:name=".activities.NotificationsActivity"
             android:exported="false" />
+
         <!-- Tìm kiếm -->
         <activity
             android:name=".activities.SearchActivity"
             android:exported="false"
             android:windowSoftInputMode="stateVisible|adjustResize" />
+
         <!-- Yêu thích -->
         <activity
             android:name=".activities.FavoritesActivity"
             android:exported="false" />
+
+        <service
+            android:name=".services.EFleaMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>
