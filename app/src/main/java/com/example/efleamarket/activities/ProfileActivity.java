@@ -22,8 +22,10 @@ import com.example.efleamarket.MainActivity;
 import com.example.efleamarket.R;
 import com.example.efleamarket.adapters.ProductAdapter;
 import com.example.efleamarket.models.Chat;
+import com.example.efleamarket.models.PaymentInfo;
 import com.example.efleamarket.models.Product;
 import com.example.efleamarket.repositories.ChatRepository;
+import com.example.efleamarket.repositories.TransactionRepository;
 import com.example.efleamarket.utils.AvatarUtils;
 import com.example.efleamarket.utils.BadgeHelper;
 import com.example.efleamarket.utils.ChatFormat;
@@ -56,6 +58,7 @@ public class ProfileActivity extends AppCompatActivity {
     private ShapeableImageView ivAvatar;
     private TextView tvFullName, tvUsername, tvBio, tvRating, tvReviewCount, tvJoinedDate, tvSoldCount;
     private TextView tvEmail, tvPhone, tvAddress, tvGender, tvDob;
+    private TextView tvBankName, tvBankAccountNo, tvBankAccountName;
     private View btnEdit, btnLogout, btnMessage;
 
     private FirebaseFirestore db;
@@ -90,6 +93,9 @@ public class ProfileActivity extends AppCompatActivity {
         tvAddress = findViewById(R.id.tvAddress);
         tvGender = findViewById(R.id.tvGender);
         tvDob = findViewById(R.id.tvDob);
+        tvBankName = findViewById(R.id.tvBankName);
+        tvBankAccountNo = findViewById(R.id.tvBankAccountNo);
+        tvBankAccountName = findViewById(R.id.tvBankAccountName);
         btnEdit = findViewById(R.id.btnEdit);
         btnLogout = findViewById(R.id.btnLogout);
         btnMessage = findViewById(R.id.btnMessage);
@@ -119,6 +125,10 @@ public class ProfileActivity extends AppCompatActivity {
             cardMyProducts.setVisibility(View.VISIBLE);
             cardMyProducts.setOnClickListener(v ->
                     startActivity(new Intent(this, MyProductsActivity.class)));
+            findViewById(R.id.tvBankTitle).setVisibility(View.VISIBLE);
+            View cardBank = findViewById(R.id.cardBank);
+            cardBank.setVisibility(View.VISIBLE);
+            cardBank.setOnClickListener(v -> openEditProfile());
         } else {
             btnEdit.setVisibility(View.GONE);
             btnLogout.setVisibility(View.GONE);
@@ -133,9 +143,6 @@ public class ProfileActivity extends AppCompatActivity {
             setupSellerProducts();
         }
 
-        findViewById(R.id.btnNotification).setOnClickListener(v ->
-                Toast.makeText(this, "Chức năng Thông báo đang phát triển", Toast.LENGTH_SHORT).show());
-
         setupBottomNav();
     }
 
@@ -148,6 +155,7 @@ public class ProfileActivity extends AppCompatActivity {
         if (isOwner || SHOW_CONTACT_TO_OTHERS) {
             listenPrivateInfo();
         }
+        if (isOwner) loadBank();
     }
 
     @Override
@@ -311,6 +319,19 @@ public class ProfileActivity extends AppCompatActivity {
                         tvDob.setText("Chưa cập nhật");
                     }
                 });
+    }
+
+    private void loadBank() {
+        TransactionRepository.getInstance().loadBank(targetUid, new TransactionRepository.Callback<PaymentInfo>() {
+            @Override public void onSuccess(PaymentInfo b) {
+                if (isFinishing() || isDestroyed()) return;
+                boolean has = b != null && !isEmpty(b.getAccountNo());
+                tvBankName.setText(has ? b.getBankName() : "Chưa cập nhật");
+                tvBankAccountNo.setText(has ? b.getAccountNo() : "Chưa cập nhật");
+                tvBankAccountName.setText(has ? b.getAccountName() : "Chưa cập nhật");
+            }
+            @Override public void onError(String message) { }
+        });
     }
 
     private void applySystemBarPadding() {

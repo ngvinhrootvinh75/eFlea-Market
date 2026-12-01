@@ -24,6 +24,15 @@ public class Transaction {
     public static final String SHIP_DELIVERING = "delivering";
     public static final String SHIP_RECEIVED = "received";
 
+    public static final String PAY_REQUESTED = "requested";
+    public static final String PAY_BUYER_PAID = "buyer_paid";
+    public static final String PAY_CONFIRMED = "confirmed";
+    public static final String PAY_COD = "cod";
+    public static final String METHOD_QR = "qr";
+    public static final String METHOD_COD = "cod";
+
+    public static final long AUTO_RECEIVE_MS = 3L * 24 * 60 * 60 * 1000;
+
     @DocumentId private String id;
     private String chatId, productId, productTitle, productImage;
     private double listPrice, offeredPrice;
@@ -38,7 +47,11 @@ public class Transaction {
     private Date meetingTime;
     private ShippingAddress shippingAddress;
     private String shipStep, carrier, trackingCode;
-    private Date shipRequestedAt, shippedAt, deliveringAt, receivedAt;
+    private Date shipRequestedAt, shippedAt, deliveringAt, receivedAt, notReceivedAt;
+    private boolean autoReceived, autoPaid;
+    private PaymentInfo payment;
+    private String paymentStatus, paymentMethod;
+    private Date buyerPaidAt, paidAt;
     @ServerTimestamp private Date createdAt;
     @ServerTimestamp private Date updatedAt;
 
@@ -64,7 +77,7 @@ public class Transaction {
     }
 
     @Exclude public boolean canCancel(String uid) {
-        if (!isParticipant(uid)) return false;
+        if (!isParticipant(uid) || isPaymentLocked()) return false;
         if (STATUS_OFFERED.equals(status)) return uid.equals(offeredBy);
         if (STATUS_SHIPPING.equals(status)) return SHIP_WAITING.equals(shipStep);
         return STATUS_ACCEPTED.equals(status) || STATUS_SCHEDULED.equals(status);
@@ -90,16 +103,75 @@ public class Transaction {
         return STATUS_SHIPPING.equals(status) && SHIP_SHIPPED.equals(shipStep) && isSeller(uid);
     }
 
-    @Exclude public boolean canConfirmReceived(String uid) {
+    @Exclude public boolean isInTransit() {
         return STATUS_SHIPPING.equals(status)
-                && (SHIP_SHIPPED.equals(shipStep) || SHIP_DELIVERING.equals(shipStep))
-                && isBuyer(uid);
+                && (SHIP_SHIPPED.equals(shipStep) || SHIP_DELIVERING.equals(shipStep));
+    }
+
+    @Exclude public boolean canConfirmReceived(String uid) {
+        return isInTransit() && isBuyer(uid);
+    }
+
+    @Exclude public boolean canReportNotReceived(String uid) {
+        return isInTransit() && isBuyer(uid) && notReceivedAt == null;
     }
 
     @Exclude public boolean canAddTracking(String uid) {
-        return STATUS_SHIPPING.equals(status)
-                && (SHIP_SHIPPED.equals(shipStep) || SHIP_DELIVERING.equals(shipStep))
-                && isSeller(uid);
+        return isInTransit() && isSeller(uid);
+    }
+
+    @Exclude public Date getAutoReceiveAt() {
+        if (!isInTransit()) return null;
+        long base = 0;
+        Date[] marks = {shippedAt, deliveringAt, notReceivedAt};
+        for (Date d : marks) if (d != null && d.getTime() > base) base = d.getTime();
+        return base == 0 ? null : new Date(base + AUTO_RECEIVE_MS);
+    }
+
+    @Exclude public boolean canAutoComplete(String uid) {
+        Date at = getAutoReceiveAt();
+        return isParticipant(uid) && at != null && System.currentTimeMillis() > at.getTime() + 60_000L;
+    }
+
+    @Exclude public boolean isPaymentLocked() {
+        return PAY_BUYER_PAID.equals(paymentStatus) || PAY_CONFIRMED.equals(paymentStatus);
+    }
+
+    @Exclude public boolean isPaymentStage() {
+        return STATUS_ACCEPTED.equals(status) || STATUS_SCHEDULED.equals(status)
+                || STATUS_SHIPPING.equals(status) || STATUS_COMPLETED.equals(status);
+    }
+
+    private boolean openForPayment() {
+        return STATUS_ACCEPTED.equals(status) || STATUS_SCHEDULED.equals(status) || STATUS_SHIPPING.equals(status);
+    }
+
+    @Exclude public boolean canChooseQr(String uid) {
+        return isBuyer(uid) && !isPaymentLocked() && openForPayment()
+                && (paymentStatus == null || PAY_COD.equals(paymentStatus));
+    }
+
+    @Exclude public boolean canChooseCod(String uid) {
+        return isBuyer(uid) && !isPaymentLocked() && openForPayment() && !PAY_COD.equals(paymentStatus);
+    }
+
+    @Exclude public boolean canMarkPaid(String uid) {
+        return isBuyer(uid) && payment != null && PAY_REQUESTED.equals(paymentStatus) && isPaymentStage();
+    }
+
+    @Exclude public boolean canConfirmPaid(String uid) {
+        return isSeller(uid) && (PAY_BUYER_PAID.equals(paymentStatus) || PAY_COD.equals(paymentStatus));
+    }
+
+    @Exclude public String getPaymentLabel() {
+        if (paymentStatus == null) return "Chưa chọn cách thanh toán";
+        switch (paymentStatus) {
+            case PAY_REQUESTED: return "Chuyển khoản QR - chờ người mua chuyển";
+            case PAY_BUYER_PAID: return "Người mua báo đã chuyển, chờ người bán xác nhận";
+            case PAY_COD: return "Thanh toán khi nhận hàng";
+            case PAY_CONFIRMED: return autoPaid ? "Đã thanh toán (hệ thống tự xác nhận)" : "Đã thanh toán";
+            default: return paymentStatus;
+        }
     }
 
     @Exclude public boolean hasMeeting() {
@@ -229,8 +301,24 @@ public class Transaction {
     public void setDeliveringAt(Date v) { deliveringAt = v; }
     public Date getReceivedAt() { return receivedAt; }
     public void setReceivedAt(Date v) { receivedAt = v; }
+    public Date getNotReceivedAt() { return notReceivedAt; }
+    public void setNotReceivedAt(Date v) { notReceivedAt = v; }
+    public boolean isAutoReceived() { return autoReceived; }
+    public void setAutoReceived(boolean v) { autoReceived = v; }
+    public boolean isAutoPaid() { return autoPaid; }
+    public void setAutoPaid(boolean v) { autoPaid = v; }
     public Date getCreatedAt() { return createdAt; }
     public void setCreatedAt(Date v) { createdAt = v; }
     public Date getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Date v) { updatedAt = v; }
+    public PaymentInfo getPayment() { return payment; }
+    public void setPayment(PaymentInfo v) { payment = v; }
+    public String getPaymentStatus() { return paymentStatus; }
+    public void setPaymentStatus(String v) { paymentStatus = v; }
+    public Date getBuyerPaidAt() { return buyerPaidAt; }
+    public void setBuyerPaidAt(Date v) { buyerPaidAt = v; }
+    public Date getPaidAt() { return paidAt; }
+    public void setPaidAt(Date v) { paidAt = v; }
+    public String getPaymentMethod() { return paymentMethod; }
+    public void setPaymentMethod(String v) { paymentMethod = v; }
 }
