@@ -144,6 +144,8 @@
             android:name=".activities.FavoritesActivity"
             android:exported="false" />
 
+        <activity android:name=".activities.ReviewsActivity" android:exported="false" />
+
         <service
             android:name=".services.EFleaMessagingService"
             android:exported="false">

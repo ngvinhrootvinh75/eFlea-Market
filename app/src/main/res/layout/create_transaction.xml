@@ -437,6 +437,56 @@
                                     app:strokeColor="#93C5FD"
                                     app:strokeWidth="1dp" />
                             </LinearLayout>
+
+                            <TextView
+                                android:id="@+id/tvMeetStatus"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="10dp"
+                                android:background="#FFFFFF"
+                                android:lineSpacingExtra="2dp"
+                                android:padding="10dp"
+                                android:textColor="#334155"
+                                android:textSize="13sp"
+                                android:visibility="gone" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnHandover"
+                                android:layout_width="match_parent"
+                                android:layout_height="48dp"
+                                android:layout_marginTop="10dp"
+                                android:backgroundTint="#0F766E"
+                                android:text="ĐÃ GIAO HÀNG"
+                                android:textColor="#FFFFFF"
+                                android:textStyle="bold"
+                                android:visibility="gone"
+                                app:cornerRadius="12dp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnMeetReceived"
+                                android:layout_width="match_parent"
+                                android:layout_height="48dp"
+                                android:layout_marginTop="10dp"
+                                android:backgroundTint="#0F766E"
+                                android:text="ĐÃ NHẬN HÀNG"
+                                android:textColor="#FFFFFF"
+                                android:textStyle="bold"
+                                android:visibility="gone"
+                                app:cornerRadius="12dp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnMeetNotReceived"
+                                style="?attr/materialButtonOutlinedStyle"
+                                android:layout_width="match_parent"
+                                android:layout_height="44dp"
+                                android:layout_marginTop="10dp"
+                                android:text="CHƯA NHẬN ĐƯỢC HÀNG"
+                                android:textColor="#DC2626"
+                                android:textStyle="bold"
+                                android:visibility="gone"
+                                app:cornerRadius="10dp"
+                                app:strokeColor="#FCA5A5"
+                                app:strokeWidth="1dp" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -698,6 +748,55 @@
                                     app:strokeColor="#FCA5A5"
                                     app:strokeWidth="1dp" />
                             </LinearLayout>
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/cardReview"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:background="#FFFBEB"
+                            android:orientation="vertical"
+                            android:padding="12dp"
+                            android:visibility="gone">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Đánh giá"
+                                android:textColor="#B45309"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvMyReview"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:lineSpacingExtra="2dp"
+                                android:textColor="#0F172A"
+                                android:textSize="14sp" />
+
+                            <TextView
+                                android:id="@+id/tvTheirReview"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:lineSpacingExtra="2dp"
+                                android:textColor="#334155"
+                                android:textSize="14sp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnReview"
+                                android:layout_width="match_parent"
+                                android:layout_height="46dp"
+                                android:layout_marginTop="10dp"
+                                android:backgroundTint="#0F766E"
+                                android:text="ĐÁNH GIÁ"
+                                android:textColor="#FFFFFF"
+                                android:textStyle="bold"
+                                android:visibility="gone"
+                                app:cornerRadius="10dp" />
                         </LinearLayout>
 
                         <com.google.android.material.button.MaterialButton

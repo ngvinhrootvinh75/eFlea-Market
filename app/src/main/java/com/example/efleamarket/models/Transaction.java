@@ -32,6 +32,7 @@ public class Transaction {
     public static final String METHOD_COD = "cod";
 
     public static final long AUTO_RECEIVE_MS = 3L * 24 * 60 * 60 * 1000;
+    public static final long MEET_EARLY_MS = 60L * 60 * 1000;
 
     @DocumentId private String id;
     private String chatId, productId, productTitle, productImage;
@@ -48,6 +49,7 @@ public class Transaction {
     private ShippingAddress shippingAddress;
     private String shipStep, carrier, trackingCode;
     private Date shipRequestedAt, shippedAt, deliveringAt, receivedAt, notReceivedAt;
+    private Date sellerConfirmedAt, buyerConfirmedAt;
     private boolean autoReceived, autoPaid;
     private PaymentInfo payment;
     private String paymentStatus, paymentMethod;
@@ -80,7 +82,8 @@ public class Transaction {
         if (!isParticipant(uid) || isPaymentLocked()) return false;
         if (STATUS_OFFERED.equals(status)) return uid.equals(offeredBy);
         if (STATUS_SHIPPING.equals(status)) return SHIP_WAITING.equals(shipStep);
-        return STATUS_ACCEPTED.equals(status) || STATUS_SCHEDULED.equals(status);
+        if (STATUS_SCHEDULED.equals(status)) return !hasMeetConfirm();
+        return STATUS_ACCEPTED.equals(status);
     }
 
     @Exclude public boolean canReOffer(String uid) {
@@ -88,7 +91,8 @@ public class Transaction {
     }
 
     @Exclude public boolean canSchedule(String uid) {
-        return isParticipant(uid) && (STATUS_ACCEPTED.equals(status) || STATUS_SCHEDULED.equals(status));
+        return isParticipant(uid) && !hasMeetConfirm()
+                && (STATUS_ACCEPTED.equals(status) || STATUS_SCHEDULED.equals(status));
     }
 
     @Exclude public boolean canRequestShipping(String uid) {
@@ -112,8 +116,36 @@ public class Transaction {
         return isInTransit() && isBuyer(uid);
     }
 
+    @Exclude public boolean hasMeetConfirm() {
+        return sellerConfirmedAt != null || buyerConfirmedAt != null;
+    }
+
+    @Exclude public boolean isMeetOpen() {
+        return hasMeeting() && System.currentTimeMillis() >= meetingTime.getTime() - MEET_EARLY_MS;
+    }
+
+    @Exclude public boolean isPaymentReady() {
+        return PAY_CONFIRMED.equals(paymentStatus) || PAY_COD.equals(paymentStatus);
+    }
+
+    @Exclude public boolean canConfirmHandover(String uid) {
+        return isMeetOpen() && isSeller(uid) && sellerConfirmedAt == null && isPaymentReady();
+    }
+
+    @Exclude public boolean canConfirmMeetReceived(String uid) {
+        return isMeetOpen() && isBuyer(uid) && buyerConfirmedAt == null && isPaymentReady();
+    }
+
+    @Exclude public boolean isWaitingBuyerMeet() {
+        return hasMeeting() && sellerConfirmedAt != null && buyerConfirmedAt == null;
+    }
+
+    @Exclude public boolean canFinalizeMeet(String uid) {
+        return hasMeeting() && isParticipant(uid) && sellerConfirmedAt != null && buyerConfirmedAt != null;
+    }
+
     @Exclude public boolean canReportNotReceived(String uid) {
-        return isInTransit() && isBuyer(uid) && notReceivedAt == null;
+        return (isInTransit() || isWaitingBuyerMeet()) && isBuyer(uid) && notReceivedAt == null;
     }
 
     @Exclude public boolean canAddTracking(String uid) {
@@ -121,9 +153,11 @@ public class Transaction {
     }
 
     @Exclude public Date getAutoReceiveAt() {
-        if (!isInTransit()) return null;
+        Date[] marks;
+        if (isInTransit()) marks = new Date[]{shippedAt, deliveringAt, notReceivedAt};
+        else if (isWaitingBuyerMeet()) marks = new Date[]{sellerConfirmedAt, notReceivedAt};
+        else return null;
         long base = 0;
-        Date[] marks = {shippedAt, deliveringAt, notReceivedAt};
         for (Date d : marks) if (d != null && d.getTime() > base) base = d.getTime();
         return base == 0 ? null : new Date(base + AUTO_RECEIVE_MS);
     }
@@ -143,7 +177,8 @@ public class Transaction {
     }
 
     private boolean openForPayment() {
-        return STATUS_ACCEPTED.equals(status) || STATUS_SCHEDULED.equals(status) || STATUS_SHIPPING.equals(status);
+        return !hasMeetConfirm() && (STATUS_ACCEPTED.equals(status)
+                || STATUS_SCHEDULED.equals(status) || STATUS_SHIPPING.equals(status));
     }
 
     @Exclude public boolean canChooseQr(String uid) {
@@ -156,17 +191,18 @@ public class Transaction {
     }
 
     @Exclude public boolean canMarkPaid(String uid) {
-        return isBuyer(uid) && payment != null && PAY_REQUESTED.equals(paymentStatus) && isPaymentStage();
+        return false;
     }
 
     @Exclude public boolean canConfirmPaid(String uid) {
-        return isSeller(uid) && (PAY_BUYER_PAID.equals(paymentStatus) || PAY_COD.equals(paymentStatus));
+        return isSeller(uid) && (PAY_REQUESTED.equals(paymentStatus)
+                || PAY_BUYER_PAID.equals(paymentStatus) || PAY_COD.equals(paymentStatus));
     }
 
     @Exclude public String getPaymentLabel() {
         if (paymentStatus == null) return "Chưa chọn cách thanh toán";
         switch (paymentStatus) {
-            case PAY_REQUESTED: return "Chuyển khoản QR - chờ người mua chuyển";
+            case PAY_REQUESTED: return "Chuyển khoản QR - đang chờ tiền về";
             case PAY_BUYER_PAID: return "Người mua báo đã chuyển, chờ người bán xác nhận";
             case PAY_COD: return "Thanh toán khi nhận hàng";
             case PAY_CONFIRMED: return autoPaid ? "Đã thanh toán (hệ thống tự xác nhận)" : "Đã thanh toán";
@@ -303,6 +339,10 @@ public class Transaction {
     public void setReceivedAt(Date v) { receivedAt = v; }
     public Date getNotReceivedAt() { return notReceivedAt; }
     public void setNotReceivedAt(Date v) { notReceivedAt = v; }
+    public Date getSellerConfirmedAt() { return sellerConfirmedAt; }
+    public void setSellerConfirmedAt(Date v) { sellerConfirmedAt = v; }
+    public Date getBuyerConfirmedAt() { return buyerConfirmedAt; }
+    public void setBuyerConfirmedAt(Date v) { buyerConfirmedAt = v; }
     public boolean isAutoReceived() { return autoReceived; }
     public void setAutoReceived(boolean v) { autoReceived = v; }
     public boolean isAutoPaid() { return autoPaid; }

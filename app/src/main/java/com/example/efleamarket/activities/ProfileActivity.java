@@ -115,6 +115,10 @@ public class ProfileActivity extends AppCompatActivity {
         ivAvatar.setImageResource(R.drawable.ic_person);
         tvSoldCount.setText("0");
 
+        View ratingBox = (View) tvRating.getParent();
+        ratingBox.setClickable(true);
+        ratingBox.setOnClickListener(v -> ReviewsActivity.start(this, targetUid));
+
         if (isOwner) {
             btnEdit.setVisibility(View.VISIBLE);
             btnLogout.setVisibility(View.VISIBLE);
@@ -202,12 +206,12 @@ public class ProfileActivity extends AppCompatActivity {
         if (isEmpty(avatarUrl) && isOwner) avatarUrl = AvatarUtils.getProviderPhotoUrl(currentUser);
         loadAvatar(avatarUrl);
 
-        Number rating = (Number) doc.get("ratingAvg");
+        Number sum = (Number) doc.get("ratingSum");
         Number count = (Number) doc.get("ratingCount");
-        double avg = rating != null ? rating.doubleValue() : 0;
         long total = count != null ? count.longValue() : 0;
-        tvRating.setText(String.format(Locale.getDefault(), "★ %.1f", avg));
-        tvReviewCount.setText(total + " đánh giá");
+        double avg = total > 0 && sum != null ? sum.doubleValue() / total : 0;
+        tvRating.setText(total > 0 ? String.format(Locale.getDefault(), "★ %.1f", avg) : "★ -");
+        tvReviewCount.setText(total > 0 ? total + " đánh giá ›" : "Chưa có đánh giá");
 
         Timestamp createdAt = doc.getTimestamp("createdAt");
         if (createdAt != null) {
