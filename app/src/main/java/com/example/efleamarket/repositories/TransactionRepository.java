@@ -309,7 +309,9 @@ public class TransactionRepository {
         Map<String, Object> upd = base(uid);
         upd.put("notReceivedAt", FieldValue.serverTimestamp());
 
-        String text = "Người mua báo chưa nhận được hàng. Hạn tự xác nhận được gia hạn thêm 3 ngày, người bán vui lòng kiểm tra lại đơn";
+        String text = t.isInTransit()
+                ? "Người mua báo chưa nhận được hàng. Hạn tự xác nhận được gia hạn thêm 3 ngày, người bán vui lòng kiểm tra lại đơn"
+                : "Người mua báo chưa nhận được hàng. Hạn tự xác nhận được gia hạn thêm 3 ngày, hai bên vui lòng liên hệ lại với nhau";
         commit(chat, uid, text, batch -> batch.update(txRef(chat), upd), cb);
     }
 
@@ -319,20 +321,95 @@ public class TransactionRepository {
         if (err != null) { cb.onError(err); return; }
         if (t == null || !t.canAutoComplete(uid)) { cb.onError("Chưa đến hạn tự xác nhận"); return; }
 
+        boolean shipping = t.isInTransit();
         Map<String, Object> upd = base(uid);
         upd.put("status", Transaction.STATUS_COMPLETED);
-        upd.put("shipStep", Transaction.SHIP_RECEIVED);
         upd.put("receivedAt", FieldValue.serverTimestamp());
         upd.put("autoReceived", true);
+        if (shipping) upd.put("shipStep", Transaction.SHIP_RECEIVED);
 
         DocumentReference productRef = db.collection(COL_PRODUCTS).document(t.getProductId());
-        String text = "Đã quá 3 ngày kể từ khi giao, hệ thống tự xác nhận người mua đã nhận hàng. Giao dịch hoàn tất";
+        String text = shipping
+                ? "Đã quá 3 ngày kể từ khi giao, hệ thống tự xác nhận người mua đã nhận hàng. Giao dịch hoàn tất"
+                : "Đã quá 3 ngày kể từ khi người bán giao hàng, hệ thống tự xác nhận người mua đã nhận hàng. Giao dịch hoàn tất";
         commit(chat, uid, text, batch -> {
             batch.update(txRef(chat), upd);
             batch.update(productRef, "status", Product.STATUS_SOLD);
         }, cb);
     }
 
+    public void confirmHandover(Chat chat, Transaction t, Callback<Void> cb) {
+        String uid = myUid();
+        String err = checkChat(chat, uid);
+        if (err != null) { cb.onError(err); return; }
+        if (t == null || !t.canConfirmHandover(uid)) { cb.onError("Chưa thể xác nhận đã giao hàng lúc này"); return; }
+
+        boolean cod = Transaction.PAY_COD.equals(t.getPaymentStatus());
+        boolean done = t.getBuyerConfirmedAt() != null;
+
+        Map<String, Object> upd = base(uid);
+        upd.put("sellerConfirmedAt", FieldValue.serverTimestamp());
+        if (cod) {
+            upd.put("paymentStatus", Transaction.PAY_CONFIRMED);
+            upd.put("paidAt", FieldValue.serverTimestamp());
+        }
+        if (done) {
+            upd.put("status", Transaction.STATUS_COMPLETED);
+            upd.put("receivedAt", FieldValue.serverTimestamp());
+        }
+
+        String text = (cod ? "Người bán đã giao hàng và nhận đủ tiền mặt " + ChatFormat.price(t.getOfferedPrice())
+                : "Người bán xác nhận đã giao hàng")
+                + (done ? ". Giao dịch hoàn tất" : ". Chờ người mua xác nhận đã nhận hàng");
+
+        DocumentReference productRef = db.collection(COL_PRODUCTS).document(t.getProductId());
+        commit(chat, uid, text, batch -> {
+            batch.update(txRef(chat), upd);
+            if (done) batch.update(productRef, "status", Product.STATUS_SOLD);
+        }, cb);
+    }
+
+    public void confirmMeetReceived(Chat chat, Transaction t, Callback<Void> cb) {
+        String uid = myUid();
+        String err = checkChat(chat, uid);
+        if (err != null) { cb.onError(err); return; }
+        if (t == null || !t.canConfirmMeetReceived(uid)) { cb.onError("Chưa thể xác nhận đã nhận hàng lúc này"); return; }
+
+        boolean done = t.getSellerConfirmedAt() != null;
+
+        Map<String, Object> upd = base(uid);
+        upd.put("buyerConfirmedAt", FieldValue.serverTimestamp());
+        if (done) {
+            upd.put("status", Transaction.STATUS_COMPLETED);
+            upd.put("receivedAt", FieldValue.serverTimestamp());
+        }
+
+        String text = "Người mua xác nhận đã nhận hàng"
+                + (done ? ". Giao dịch hoàn tất" : ". Chờ người bán xác nhận đã giao hàng");
+
+        DocumentReference productRef = db.collection(COL_PRODUCTS).document(t.getProductId());
+        commit(chat, uid, text, batch -> {
+            batch.update(txRef(chat), upd);
+            if (done) batch.update(productRef, "status", Product.STATUS_SOLD);
+        }, cb);
+    }
+
+    public void finalizeMeet(Chat chat, Transaction t, Callback<Void> cb) {
+        String uid = myUid();
+        String err = checkChat(chat, uid);
+        if (err != null) { cb.onError(err); return; }
+        if (t == null || !t.canFinalizeMeet(uid)) { cb.onError("Chưa đủ xác nhận của hai bên"); return; }
+
+        Map<String, Object> upd = base(uid);
+        upd.put("status", Transaction.STATUS_COMPLETED);
+        upd.put("receivedAt", FieldValue.serverTimestamp());
+
+        DocumentReference productRef = db.collection(COL_PRODUCTS).document(t.getProductId());
+        commit(chat, uid, "Hai bên đã xác nhận giao nhận. Giao dịch hoàn tất", batch -> {
+            batch.update(txRef(chat), upd);
+            batch.update(productRef, "status", Product.STATUS_SOLD);
+        }, cb);
+    }
     public void loadMyContact(Callback<String[]> cb) {
         String uid = myUid();
         if (uid == null) { cb.onError("Bạn chưa đăng nhập"); return; }
