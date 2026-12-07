@@ -239,7 +239,7 @@ public class PostProductViewModel extends AndroidViewModel {
             p.setKeywords(keywords);
             p.setSellerId(me.getUid());
             p.setSellerName(resolveSellerName(me));
-            p.setStatus(Product.STATUS_SELLING); // Tạm thời; khi có Admin sẽ đổi sang PENDING
+            p.setStatus(Product.STATUS_PENDING);
             repo.createProduct(getApplication(), currentImages(), p, callback);
         }
     }
