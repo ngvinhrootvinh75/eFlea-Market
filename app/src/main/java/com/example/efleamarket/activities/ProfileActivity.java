@@ -24,12 +24,14 @@ import com.example.efleamarket.adapters.ProductAdapter;
 import com.example.efleamarket.models.Chat;
 import com.example.efleamarket.models.PaymentInfo;
 import com.example.efleamarket.models.Product;
+import com.example.efleamarket.models.Report;
 import com.example.efleamarket.repositories.ChatRepository;
 import com.example.efleamarket.repositories.TransactionRepository;
 import com.example.efleamarket.utils.AvatarUtils;
 import com.example.efleamarket.utils.BadgeHelper;
 import com.example.efleamarket.utils.ChatFormat;
 import com.example.efleamarket.utils.CloudinaryHelper;
+import com.example.efleamarket.utils.ReportDialogHelper;
 import com.facebook.login.LoginManager;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.imageview.ShapeableImageView;
@@ -59,12 +61,13 @@ public class ProfileActivity extends AppCompatActivity {
     private TextView tvFullName, tvUsername, tvBio, tvRating, tvReviewCount, tvJoinedDate, tvSoldCount;
     private TextView tvEmail, tvPhone, tvAddress, tvGender, tvDob;
     private TextView tvBankName, tvBankAccountNo, tvBankAccountName;
-    private View btnEdit, btnLogout, btnMessage;
+    private View btnEdit, btnLogout, btnMessage, btnReportUser;
 
     private FirebaseFirestore db;
     private FirebaseUser currentUser;
     private String targetUid;
     private boolean isOwner;
+    private boolean isAdminView;
 
     private ListenerRegistration userListener;
     private ListenerRegistration privateListener;
@@ -99,6 +102,7 @@ public class ProfileActivity extends AppCompatActivity {
         btnEdit = findViewById(R.id.btnEdit);
         btnLogout = findViewById(R.id.btnLogout);
         btnMessage = findViewById(R.id.btnMessage);
+        btnReportUser = findViewById(R.id.btnReportUser);
 
         db = FirebaseFirestore.getInstance();
         currentUser = FirebaseAuth.getInstance().getCurrentUser();
@@ -111,6 +115,7 @@ public class ProfileActivity extends AppCompatActivity {
         String extraUid = getIntent().getStringExtra(EXTRA_UID);
         targetUid = (extraUid != null && !extraUid.isEmpty()) ? extraUid : currentUser.getUid();
         isOwner = targetUid.equals(currentUser.getUid());
+        isAdminView = getIntent().getBooleanExtra("admin_view", false);
 
         ivAvatar.setImageResource(R.drawable.ic_person);
         tvSoldCount.setText("0");
@@ -123,6 +128,7 @@ public class ProfileActivity extends AppCompatActivity {
             btnEdit.setVisibility(View.VISIBLE);
             btnLogout.setVisibility(View.VISIBLE);
             btnMessage.setVisibility(View.GONE);
+            if (btnReportUser != null) btnReportUser.setVisibility(View.GONE);
             btnEdit.setOnClickListener(v -> openEditProfile());
             btnLogout.setOnClickListener(v -> logout());
             View cardMyProducts = findViewById(R.id.cardMyProducts);
@@ -136,8 +142,13 @@ public class ProfileActivity extends AppCompatActivity {
         } else {
             btnEdit.setVisibility(View.GONE);
             btnLogout.setVisibility(View.GONE);
-            btnMessage.setVisibility(View.VISIBLE);
+            btnMessage.setVisibility(isAdminView ? View.GONE : View.VISIBLE);
             btnMessage.setOnClickListener(v -> openChatWithTarget());
+            if (btnReportUser != null) {
+                btnReportUser.setVisibility(isAdminView ? View.GONE : View.VISIBLE);
+                btnReportUser.setOnClickListener(v -> ReportDialogHelper.show(
+                        this, Report.TARGET_USER, targetUid, targetUid, tvFullName.getText().toString()));
+            }
             if (!SHOW_CONTACT_TO_OTHERS) {
                 findViewById(R.id.tvContactTitle).setVisibility(View.GONE);
                 findViewById(R.id.cardContact).setVisibility(View.GONE);
@@ -367,7 +378,15 @@ public class ProfileActivity extends AppCompatActivity {
     }
 
     private void setupBottomNav() {
-        findViewById(R.id.navHome).setOnClickListener(v -> {
+        View navHome = findViewById(R.id.navHome);
+        if (isAdminView) {
+            if (navHome != null && navHome.getParent() instanceof View) {
+                ((View) navHome.getParent()).setVisibility(View.GONE);
+            }
+            return;
+        }
+
+        navHome.setOnClickListener(v -> {
             Intent intent = new Intent(this, MainActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             startActivity(intent);
@@ -411,6 +430,7 @@ public class ProfileActivity extends AppCompatActivity {
         sellerProductAdapter = new ProductAdapter(this, sellerProducts, product -> {
             Intent i = new Intent(this, ProductDetailActivity.class);
             i.putExtra(ProductDetailActivity.EXTRA_PRODUCT_ID, product.getId());
+            i.putExtra("admin_view", isAdminView);
             startActivity(i);
         });
         rv.setLayoutManager(new GridLayoutManager(this, 2));

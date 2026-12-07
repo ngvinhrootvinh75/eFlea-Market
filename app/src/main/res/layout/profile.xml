@@ -651,6 +651,21 @@
                     app:strokeWidth="1.5dp" />
 
                 <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnReportUser"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="10dp"
+                    android:text="BÁO CÁO NGƯỜI DÙNG"
+                    android:textColor="#DC2626"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:visibility="gone"
+                    app:cornerRadius="12dp"
+                    app:strokeColor="#FCA5A5"
+                    app:strokeWidth="1dp" />
+
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnEdit"
                     android:layout_width="match_parent"
                     android:layout_height="52dp"

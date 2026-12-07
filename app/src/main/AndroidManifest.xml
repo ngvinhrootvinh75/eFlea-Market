@@ -146,6 +146,11 @@
 
         <activity android:name=".activities.ReviewsActivity" android:exported="false" />
 
+        <activity
+            android:name=".activities.AdminDashboardActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name=".services.EFleaMessagingService"
             android:exported="false">
