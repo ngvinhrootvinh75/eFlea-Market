@@ -484,10 +484,12 @@ public class AdminDashboardActivity extends AppCompatActivity {
             @Override
             public void onSuccess(Void data) {
                 Toast.makeText(AdminDashboardActivity.this, toastMsg, Toast.LENGTH_SHORT).show();
+                boolean wasHidden = Product.STATUS_HIDDEN.equals(p.getStatus());
                 String title = Product.STATUS_SELLING.equals(newStatus)
-                        ? "Tin đăng đã được duyệt" : "Tin đăng đã bị ẩn";
+                        ? (wasHidden ? "Tin đăng đã được hiển thị lại" : "Đăng tin thành công")
+                        : "Tin đăng đã bị ẩn";
                 String body = Product.STATUS_SELLING.equals(newStatus)
-                        ? "Sản phẩm \"" + p.getTitle() + "\" đã được duyệt và hiển thị trên chợ."
+                        ? "Sản phẩm \"" + p.getTitle() + "\" đã được Admin duyệt và đang hiển thị trên chợ."
                         : "Sản phẩm \"" + p.getTitle() + "\" đã bị Admin ẩn do vi phạm quy định.";
                 String type = Product.STATUS_SELLING.equals(newStatus) ? "product_approved" : "product_hidden";
                 sendAdminNotification(p.getSellerId(), type, title, body);

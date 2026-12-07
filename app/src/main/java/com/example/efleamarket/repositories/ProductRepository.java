@@ -174,7 +174,10 @@ public class ProductRepository {
                 product.setImages(urls);
                 cb.onProgress("Đang lưu tin đăng...");
                 db.collection("products").add(product)
-                        .addOnSuccessListener(ref -> cb.onSuccess(ref.getId()))
+                        .addOnSuccessListener(ref -> {
+                            notifyPendingReview(product);
+                            cb.onSuccess(ref.getId());
+                        })
                         .addOnFailureListener(e -> cb.onError(e.getMessage()));
             }
 
@@ -205,6 +208,22 @@ public class ProductRepository {
                 cb.onError(message);
             }
         });
+    }
+
+    /** Báo cho người đăng biết tin đang chờ Admin duyệt. */
+    private void notifyPendingReview(Product product) {
+        String uid = product.getSellerId();
+        if (uid == null || uid.isEmpty()) return;
+        java.util.Map<String, Object> n = new java.util.HashMap<>();
+        n.put("type", "product_pending");
+        n.put("title", "Tin đăng đang chờ duyệt");
+        n.put("body", "Sản phẩm \"" + product.getTitle()
+                + "\" đã được gửi và đang chờ Admin duyệt. Bạn sẽ nhận được thông báo khi tin được đăng.");
+        n.put("chatId", "");
+        n.put("fromUid", uid);
+        n.put("read", false);
+        n.put("createdAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
+        db.collection("users").document(uid).collection("notifications").add(n);
     }
 
     /** Đổi trạng thái tin (selling / sold ...). */
