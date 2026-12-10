@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Thư mục tạm để camera lưu ảnh chụp (dùng cho FileProvider) -->
+<paths>
+    <cache-path
+        name="camera"
+        path="camera/" />
+</paths>
