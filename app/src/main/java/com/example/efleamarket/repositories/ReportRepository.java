@@ -67,6 +67,7 @@ public class ReportRepository {
                         n.put("fromUid", user.getUid());
                         n.put("read", false);
                         n.put("createdAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
+                        n.put("productId", Report.TARGET_PRODUCT.equals(targetType) ? targetId : "");
                         db.collection("users").document(targetOwnerId)
                                 .collection("notifications").add(n);
                     }

@@ -69,6 +69,7 @@ public class AdminRepository {
                     for (QueryDocumentSnapshot doc : snapshots) {
                         Product p = doc.toObject(Product.class);
                         p.setId(doc.getId());
+                        p.setAiReason(doc.getString("aiReason"));
                         String st = p.getStatus() != null ? p.getStatus() : Product.STATUS_SELLING;
                         if (statusFilter == null || statusFilter.isEmpty() || statusFilter.equals(st)) {
                             list.add(p);

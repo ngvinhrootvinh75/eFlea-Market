@@ -54,6 +54,14 @@ public class AdminProductAdapter extends RecyclerView.Adapter<AdminProductAdapte
         h.tvStatus.setText(statusLabel(st));
         h.tvStatus.setTextColor(statusColor(st));
 
+        String reason = p.getAiReason();
+        if (reason != null && !reason.trim().isEmpty()) {
+            h.tvAiReason.setText("🤖 " + reason);
+            h.tvAiReason.setVisibility(View.VISIBLE);
+        } else {
+            h.tvAiReason.setVisibility(View.GONE);
+        }
+
         String cover = p.getCoverImage();
         if (cover != null && !cover.isEmpty()) {
             Glide.with(h.itemView).load(CloudinaryHelper.thumbnail(cover, 200))
@@ -98,7 +106,7 @@ public class AdminProductAdapter extends RecyclerView.Adapter<AdminProductAdapte
 
     static class VH extends RecyclerView.ViewHolder {
         final ImageView ivThumb;
-        final TextView tvTitle, tvPrice, tvSeller, tvStatus;
+        final TextView tvTitle, tvPrice, tvSeller, tvStatus, tvAiReason;
         final MaterialButton btnApprove, btnHide;
 
         VH(@NonNull View v) {
@@ -108,6 +116,7 @@ public class AdminProductAdapter extends RecyclerView.Adapter<AdminProductAdapte
             tvPrice = v.findViewById(R.id.tvProductPrice);
             tvSeller = v.findViewById(R.id.tvProductSeller);
             tvStatus = v.findViewById(R.id.tvProductStatus);
+            tvAiReason = v.findViewById(R.id.tvAiReason);
             btnApprove = v.findViewById(R.id.btnApproveProduct);
             btnHide = v.findViewById(R.id.btnHideProduct);
         }

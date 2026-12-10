@@ -21,6 +21,7 @@ import com.example.efleamarket.repositories.NotificationRepository;
 import com.google.firebase.firestore.ListenerRegistration;
 
 import java.util.List;
+import android.content.Intent;
 
 public class NotificationsActivity extends AppCompatActivity {
     private final NotificationRepository repo = NotificationRepository.getInstance();
@@ -71,6 +72,12 @@ public class NotificationsActivity extends AppCompatActivity {
 
     private void openNotification(AppNotification n) {
         if (!n.isRead()) repo.markRead(n.getId());
+        if (n.getProductId() != null && !n.getProductId().isEmpty()) {
+            Intent i = new Intent(this, ProductDetailActivity.class);
+            i.putExtra(ProductDetailActivity.EXTRA_PRODUCT_ID, n.getProductId());
+            startActivity(i);
+            return;
+        }
         if (n.getChatId() != null && !n.getChatId().isEmpty()) ChatActivity.openChat(this, n.getChatId());
     }
 

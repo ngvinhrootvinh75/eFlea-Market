@@ -180,7 +180,7 @@ public class PostProductActivity extends AppCompatActivity {
                 finish();
                 return;
             }
-            Toast.makeText(this, "Đăng tin thành công!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Đã gửi tin! Tin đang chờ Admin duyệt.", Toast.LENGTH_LONG).show();
             Intent intent = new Intent(this, ProductDetailActivity.class);
             intent.putExtra(ProductDetailActivity.EXTRA_PRODUCT_ID, productId);
             startActivity(intent);
