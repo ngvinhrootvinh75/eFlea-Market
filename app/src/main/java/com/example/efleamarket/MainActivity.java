@@ -37,7 +37,6 @@ import com.example.efleamarket.adapters.ProductAdapter;
 import com.example.efleamarket.models.Category;
 import com.example.efleamarket.models.Product;
 import com.example.efleamarket.utils.BadgeHelper;
-import com.example.efleamarket.utils.DataSeeder;
 import com.example.efleamarket.viewmodels.HomeViewModel;
 
 import java.util.ArrayList;
@@ -77,9 +76,6 @@ public class MainActivity extends AppCompatActivity {
         setupEvents();
 
         viewModel.loadIfNeeded();
-
-        // Bơm dữ liệu mẫu (chỉ chạy nếu database trống)
-        DataSeeder.seedProducts(this);
     }
 
     @Override

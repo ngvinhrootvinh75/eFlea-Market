@@ -14,6 +14,7 @@ import com.example.efleamarket.models.Seller;
 import com.example.efleamarket.repositories.ProductRepository;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.example.efleamarket.repositories.AiRepository;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -41,7 +42,10 @@ public class PostProductViewModel extends AndroidViewModel {
     private final MutableLiveData<String> createdProductId = new MutableLiveData<>();
     private final MutableLiveData<Product> prefill = new MutableLiveData<>();
     private final MutableLiveData<Boolean> closeScreen = new MutableLiveData<>(false);
-
+    private final MutableLiveData<Boolean> aiLoading = new MutableLiveData<>(false);
+    private final MutableLiveData<AiRepository.ListingSuggestion> aiSuggestion = new MutableLiveData<>();
+    private final MutableLiveData<Boolean> priceLoading = new MutableLiveData<>(false);
+    private final MutableLiveData<AiRepository.PriceSuggestion> priceSuggestion = new MutableLiveData<>();
     private int selectedCategoryIndex = -1;
     private String sellerName;
 
@@ -65,7 +69,12 @@ public class PostProductViewModel extends AndroidViewModel {
     public LiveData<String> getCreatedProductId() { return createdProductId; }
     public LiveData<Product> getPrefill() { return prefill; }
     public LiveData<Boolean> getCloseScreen() { return closeScreen; }
-
+    public LiveData<Boolean> getAiLoading() { return aiLoading; }
+    public LiveData<AiRepository.ListingSuggestion> getAiSuggestion() { return aiSuggestion; }
+    public void consumeAiSuggestion() { aiSuggestion.setValue(null); }
+    public LiveData<Boolean> getPriceLoading() { return priceLoading; }
+    public LiveData<AiRepository.PriceSuggestion> getPriceSuggestion() { return priceSuggestion; }
+    public void consumePriceSuggestion() { priceSuggestion.setValue(null); }
     public void clearMessage() { message.setValue(null); }
     public void consumePrefill() { prefill.setValue(null); }
     public String getPrefillCategoryName() { return prefillCategoryName; }
@@ -242,6 +251,68 @@ public class PostProductViewModel extends AndroidViewModel {
             p.setStatus(Product.STATUS_SELLING); // Tạm thời; khi có Admin sẽ đổi sang PENDING
             repo.createProduct(getApplication(), currentImages(), p, callback);
         }
+    }
+
+    // ===== AI gợi ý tin đăng =====
+
+    public void requestAiSuggestion() {
+        if (Boolean.TRUE.equals(aiLoading.getValue()) || isSubmitting()) return;
+        if (currentImages().isEmpty()) {
+            message.setValue("Hãy chọn ảnh sản phẩm trước");
+            return;
+        }
+
+        aiLoading.setValue(true);
+        AiRepository.getInstance().suggestListing(getApplication(), currentImages(),
+                new ProductRepository.Callback<AiRepository.ListingSuggestion>() {
+                    @Override
+                    public void onSuccess(AiRepository.ListingSuggestion s) {
+                        aiLoading.setValue(false);
+                        // Khớp id danh mục AI chọn với danh sách đang hiển thị
+                        List<Category> cats = categories.getValue();
+                        if (s.categoryId != null && cats != null) {
+                            for (int i = 0; i < cats.size(); i++) {
+                                if (s.categoryId.equals(cats.get(i).getId())) {
+                                    selectedCategoryIndex = i;
+                                    s.categoryName = cats.get(i).getName();
+                                    break;
+                                }
+                            }
+                        }
+                        aiSuggestion.setValue(s);
+                        message.setValue("Đã điền thông tin từ ảnh, vui lòng kiểm tra lại");
+                    }
+
+                    @Override
+                    public void onError(String msg) {
+                        aiLoading.setValue(false);
+                        message.setValue(msg);
+                    }
+                });
+    }
+    public void requestPriceSuggestion(String title, String condition) {
+        if (Boolean.TRUE.equals(priceLoading.getValue())) return;
+        title = title == null ? "" : title.trim();
+        if (title.length() < 5) {
+            message.setValue("Nhập tên sản phẩm (có hãng/model) trước khi định giá");
+            return;
+        }
+
+        priceLoading.setValue(true);
+        AiRepository.getInstance().suggestPrice(title, condition,
+                new ProductRepository.Callback<AiRepository.PriceSuggestion>() {
+                    @Override
+                    public void onSuccess(AiRepository.PriceSuggestion p) {
+                        priceLoading.setValue(false);
+                        priceSuggestion.setValue(p);
+                    }
+
+                    @Override
+                    public void onError(String msg) {
+                        priceLoading.setValue(false);
+                        message.setValue(msg);
+                    }
+                });
     }
 
     // ===== Hỗ trợ =====

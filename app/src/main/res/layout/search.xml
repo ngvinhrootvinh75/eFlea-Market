@@ -20,7 +20,7 @@
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="8dp"
-            android:paddingEnd="12dp">
+            android:paddingEnd="8dp">
 
             <ImageButton
                 android:id="@+id/btnBack"
@@ -37,7 +37,7 @@
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:background="#F1F5F9"
-                android:hint="Tìm laptop, giáo trình, điện thoại..."
+                android:hint="Tìm sản phẩm hoặc mô tả nhu cầu..."
                 android:imeOptions="actionSearch"
                 android:inputType="text"
                 android:maxLines="1"
@@ -45,7 +45,27 @@
                 android:textColor="#0F172A"
                 android:textColorHint="#94A3B8"
                 android:textSize="15sp" />
+
+            <!-- Tìm bằng hình ảnh -->
+            <ImageButton
+                android:id="@+id/btnImageSearch"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="4dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Tìm bằng hình ảnh"
+                android:src="@drawable/ic_photo_camera" />
         </LinearLayout>
+
+        <!-- Nhãn "Kết quả cho: ..." khi tìm bằng ảnh / câu mô tả -->
+        <com.google.android.material.chip.Chip
+            android:id="@+id/chipSmartLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="8dp"
+            android:visibility="gone"
+            app:closeIconVisible="true" />
 
         <!-- Số kết quả + nút Bộ lọc -->
         <LinearLayout
