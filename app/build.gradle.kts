@@ -67,4 +67,6 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging")
     implementation("androidx.work:work-runtime:2.10.0")
     implementation("androidx.lifecycle:lifecycle-process:2.8.7")
+
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }
