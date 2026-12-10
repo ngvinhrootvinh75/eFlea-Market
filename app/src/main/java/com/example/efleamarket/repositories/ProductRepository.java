@@ -146,14 +146,19 @@ public class ProductRepository {
                         cb.onSuccess(null);
                         return;
                     }
+                    Number sum = (Number) doc.get("ratingSum");
                     Number avg = (Number) doc.get("ratingAvg");
                     Number count = (Number) doc.get("ratingCount");
+                    int total = count != null ? count.intValue() : 0;
+                    double avgVal = (total > 0 && sum != null && sum.doubleValue() > 0)
+                            ? sum.doubleValue() / total
+                            : (avg != null ? avg.doubleValue() : 0);
                     cb.onSuccess(new Seller(
                             uid,
                             doc.getString("fullName"),
                             doc.getString("avatarUrl"),
-                            avg != null ? avg.doubleValue() : 0,
-                            count != null ? count.intValue() : 0));
+                            avgVal,
+                            total));
                 })
                 .addOnFailureListener(e -> cb.onError(e.getMessage()));
     }

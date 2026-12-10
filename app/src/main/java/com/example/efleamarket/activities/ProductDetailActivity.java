@@ -24,7 +24,9 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.Glide;
 import com.example.efleamarket.R;
 import com.example.efleamarket.models.Product;
+import com.example.efleamarket.models.Report;
 import com.example.efleamarket.models.Seller;
+import com.example.efleamarket.utils.ReportDialogHelper;
 import com.example.efleamarket.viewmodels.ProductDetailViewModel;
 
 import java.text.DecimalFormat;
@@ -53,6 +55,7 @@ public class ProductDetailActivity extends AppCompatActivity {
 
     private final DecimalFormat priceFormatter = new DecimalFormat("#,### đ");
     private final SimpleDateFormat dateFormatter = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
+    private boolean isAdminView;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -61,6 +64,8 @@ public class ProductDetailActivity extends AppCompatActivity {
         setContentView(R.layout.product_detail);
 
         String productId = getIntent().getStringExtra(EXTRA_PRODUCT_ID);
+        isAdminView = getIntent().getBooleanExtra("admin_view", false);
+
         if (productId == null || productId.isEmpty()) {
             Toast.makeText(this, "Không tìm thấy sản phẩm", Toast.LENGTH_SHORT).show();
             finish();
@@ -77,12 +82,14 @@ public class ProductDetailActivity extends AppCompatActivity {
 
         viewModel.load(productId);
     }
+
     @Override
     protected void onRestart() {
         super.onRestart();
         // Quay về từ màn hình Sửa tin -> tải lại thông tin mới
         if (viewModel != null) viewModel.reload();
     }
+
     private void bindViews() {
         rvImages = findViewById(R.id.rvImages);
         tvImageCounter = findViewById(R.id.tvImageCounter);
@@ -107,9 +114,12 @@ public class ProductDetailActivity extends AppCompatActivity {
         View root = ((ViewGroup) findViewById(android.R.id.content)).getChildAt(0);
         View btnBack = findViewById(R.id.btnBack);
         View btnFavorite = findViewById(R.id.btnFavorite);
+        View btnReport = findViewById(R.id.btnReportProduct);
 
         final int backTop = ((ViewGroup.MarginLayoutParams) btnBack.getLayoutParams()).topMargin;
         final int favTop = ((ViewGroup.MarginLayoutParams) btnFavorite.getLayoutParams()).topMargin;
+        final int repTop = btnReport != null
+                ? ((ViewGroup.MarginLayoutParams) btnReport.getLayoutParams()).topMargin : 0;
         final int contentBottom = layoutContent.getPaddingBottom();
         final int buyerBottom = layoutBuyerActions.getPaddingBottom();
         final int ownerBottom = layoutOwnerActions.getPaddingBottom();
@@ -120,6 +130,7 @@ public class ProductDetailActivity extends AppCompatActivity {
 
             setTopMargin(btnBack, backTop + bars.top);
             setTopMargin(btnFavorite, favTop + bars.top);
+            if (btnReport != null) setTopMargin(btnReport, repTop + bars.top);
 
             setBottomPadding(layoutContent, contentBottom + bars.bottom);
             setBottomPadding(layoutBuyerActions, buyerBottom + bars.bottom);
@@ -207,6 +218,15 @@ public class ProductDetailActivity extends AppCompatActivity {
 
         findViewById(R.id.btnFavorite).setOnClickListener(v -> viewModel.toggleFavorite());
 
+        View btnReport = findViewById(R.id.btnReportProduct);
+        if (btnReport != null) {
+            btnReport.setOnClickListener(v -> {
+                if (product == null) return;
+                ReportDialogHelper.show(this, Report.TARGET_PRODUCT,
+                        product.getId(), product.getSellerId(), product.getTitle());
+            });
+        }
+
         findViewById(R.id.btnChat).setOnClickListener(v -> {
             if (product == null) return;
             ChatActivity.start(this, product.getId(), product.getSellerId());
@@ -256,9 +276,12 @@ public class ProductDetailActivity extends AppCompatActivity {
         tvSellerRating.setText("Chưa có đánh giá");
 
         boolean isOwner = viewModel.isOwner(product);
-        findViewById(R.id.btnFavorite).setVisibility(isOwner ? View.GONE : View.VISIBLE);
-        layoutOwnerActions.setVisibility(isOwner ? View.VISIBLE : View.GONE);
-        layoutBuyerActions.setVisibility(!isOwner && selling ? View.VISIBLE : View.GONE);
+        boolean hideBuyer = isOwner || isAdminView;
+        findViewById(R.id.btnFavorite).setVisibility(hideBuyer ? View.GONE : View.VISIBLE);
+        View btnReport = findViewById(R.id.btnReportProduct);
+        if (btnReport != null) btnReport.setVisibility(hideBuyer ? View.GONE : View.VISIBLE);
+        layoutOwnerActions.setVisibility(!isAdminView && isOwner ? View.VISIBLE : View.GONE);
+        layoutBuyerActions.setVisibility(!isAdminView && !isOwner && selling ? View.VISIBLE : View.GONE);
     }
 
     private void showSeller(Seller seller) {
@@ -286,6 +309,7 @@ public class ProductDetailActivity extends AppCompatActivity {
         if (product == null || product.getSellerId() == null || product.getSellerId().isEmpty()) return;
         Intent intent = new Intent(this, ProfileActivity.class);
         intent.putExtra(ProfileActivity.EXTRA_UID, product.getSellerId());
+        intent.putExtra("admin_view", isAdminView);
         startActivity(intent);
     }
 

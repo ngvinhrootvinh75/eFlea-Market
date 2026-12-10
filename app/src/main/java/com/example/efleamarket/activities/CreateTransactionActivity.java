@@ -20,6 +20,7 @@ import android.widget.AutoCompleteTextView;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.RatingBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -27,6 +28,7 @@ import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -39,6 +41,7 @@ import com.example.efleamarket.R;
 import com.example.efleamarket.models.Chat;
 import com.example.efleamarket.models.MeetingPlace;
 import com.example.efleamarket.models.PaymentInfo;
+import com.example.efleamarket.models.Review;
 import com.example.efleamarket.models.ShippingAddress;
 import com.example.efleamarket.models.TrackingEvent;
 import com.example.efleamarket.models.Transaction;
@@ -77,14 +80,16 @@ public class CreateTransactionActivity extends AppCompatActivity {
     private TextView tvHeaderTitle, tvProductTitle, tvListPrice, tvPricePreview, tvFormTitle;
     private TextView tvExistingStatus, tvExistingPrice, tvExistingOfferedBy, tvExistingNote, tvExistingHint;
     private TextView tvMeetingName, tvMeetingTime, tvMeetingCountdown, tvShipAddress, tvShipTracking;
-    private TextView tvShipFormName, tvJourneyTitle, tvAutoReceive;
+    private TextView tvShipFormName, tvJourneyTitle, tvAutoReceive, tvMeetStatus;
+    private TextView tvMyReview, tvTheirReview;
     private EditText etPrice, etNote, etShipFormPhone;
     private MaterialButton btnSubmit, btnAccept, btnReject, btnCancelTx, btnReOffer;
     private MaterialButton btnSchedule, btnShip, btnChangeMeeting, btnDirections;
     private MaterialButton btnEnterTracking, btnAddTracking, btnMarkDelivering, btnReceived, btnNotReceived;
+    private MaterialButton btnHandover, btnMeetReceived, btnMeetNotReceived, btnReview;
     private MaterialButton btnPickAddress, btnShipFormSubmit, btnShipFormCancel;
     private View cardForm, cardExisting, layoutSubmit, layoutRespond, layoutDelivery;
-    private View cardMeeting, cardShipping, cardShipForm, pbLoading;
+    private View cardMeeting, cardShipping, cardShipForm, cardReview, pbLoading;
     private TextView tvPayStatus, tvPayInfo;
     private ImageView ivQr;
     private MaterialButton btnChooseQr, btnChooseCod, btnBuyerPaid, btnPayNotReceived, btnPayConfirm;
@@ -102,6 +107,7 @@ public class CreateTransactionActivity extends AppCompatActivity {
         @Override public void run() {
             updateCountdown();
             updateAutoReceive();
+            refreshMeet();
             ticker.postDelayed(this, 30_000L);
         }
     };
@@ -197,11 +203,14 @@ public class CreateTransactionActivity extends AppCompatActivity {
         tvMeetingName = findViewById(R.id.tvMeetingName);
         tvMeetingTime = findViewById(R.id.tvMeetingTime);
         tvMeetingCountdown = findViewById(R.id.tvMeetingCountdown);
+        tvMeetStatus = findViewById(R.id.tvMeetStatus);
         tvShipAddress = findViewById(R.id.tvShipAddress);
         tvShipTracking = findViewById(R.id.tvShipTracking);
         tvShipFormName = findViewById(R.id.tvShipFormName);
         tvJourneyTitle = findViewById(R.id.tvJourneyTitle);
         tvAutoReceive = findViewById(R.id.tvAutoReceive);
+        tvMyReview = findViewById(R.id.tvMyReview);
+        tvTheirReview = findViewById(R.id.tvTheirReview);
         etPrice = findViewById(R.id.etPrice);
         etNote = findViewById(R.id.etNote);
         etShipFormPhone = findViewById(R.id.etShipFormPhone);
@@ -214,6 +223,10 @@ public class CreateTransactionActivity extends AppCompatActivity {
         btnShip = findViewById(R.id.btnShip);
         btnChangeMeeting = findViewById(R.id.btnChangeMeeting);
         btnDirections = findViewById(R.id.btnDirections);
+        btnHandover = findViewById(R.id.btnHandover);
+        btnMeetReceived = findViewById(R.id.btnMeetReceived);
+        btnMeetNotReceived = findViewById(R.id.btnMeetNotReceived);
+        btnReview = findViewById(R.id.btnReview);
         btnEnterTracking = findViewById(R.id.btnEnterTracking);
         btnAddTracking = findViewById(R.id.btnAddTracking);
         btnMarkDelivering = findViewById(R.id.btnMarkDelivering);
@@ -230,6 +243,7 @@ public class CreateTransactionActivity extends AppCompatActivity {
         cardMeeting = findViewById(R.id.cardMeeting);
         cardShipping = findViewById(R.id.cardShipping);
         cardShipForm = findViewById(R.id.cardShipForm);
+        cardReview = findViewById(R.id.cardReview);
         layoutTimeline = findViewById(R.id.layoutTimeline);
         layoutJourney = findViewById(R.id.layoutJourney);
         pbLoading = findViewById(R.id.pbLoading);
@@ -272,6 +286,7 @@ public class CreateTransactionActivity extends AppCompatActivity {
         });
 
         vm.getTransaction().observe(this, t -> render());
+        vm.getReview().observe(this, r -> render());
         vm.getTracking().observe(this, list -> bindJourney());
         vm.getSellerBank().observe(this, b -> render());
         vm.getSellerBankLoaded().observe(this, b -> render());
@@ -377,18 +392,75 @@ public class CreateTransactionActivity extends AppCompatActivity {
             btnChangeMeeting.setVisibility(t.canSchedule(myUid) ? View.VISIBLE : View.GONE);
         }
         updateCountdown();
+        refreshMeet();
 
         boolean shipping = t.isShippingFlow();
         cardShipping.setVisibility(shipping ? View.VISIBLE : View.GONE);
         if (shipping) bindShipping(t);
 
         bindPayment(t);
+        bindReview(t);
 
         boolean canCancel = t.canCancel(myUid) && !shipFormOpen;
         btnCancelTx.setVisibility(canCancel ? View.VISIBLE : View.GONE);
         btnCancelTx.setText(Transaction.STATUS_OFFERED.equals(t.getStatus()) ? "RÚT LẠI ĐỀ NGHỊ" : "HỦY GIAO DỊCH");
 
         btnReOffer.setVisibility(t.canReOffer(myUid) && !reofferMode ? View.VISIBLE : View.GONE);
+    }
+
+    private void refreshMeet() {
+        if (vm == null || tvMeetStatus == null) return;
+        Transaction t = vm.getTransaction().getValue();
+        if (t == null || !t.hasMeeting()) {
+            tvMeetStatus.setVisibility(View.GONE);
+            btnHandover.setVisibility(View.GONE);
+            btnMeetReceived.setVisibility(View.GONE);
+            btnMeetNotReceived.setVisibility(View.GONE);
+            return;
+        }
+
+        btnHandover.setVisibility(t.canConfirmHandover(myUid) ? View.VISIBLE : View.GONE);
+        btnHandover.setText(isCod(t) ? "ĐÃ GIAO HÀNG VÀ NHẬN TIỀN" : "ĐÃ GIAO HÀNG");
+        btnMeetReceived.setVisibility(t.canConfirmMeetReceived(myUid) ? View.VISIBLE : View.GONE);
+        btnMeetNotReceived.setVisibility(t.canReportNotReceived(myUid) ? View.VISIBLE : View.GONE);
+
+        if (t.canFinalizeMeet(myUid)) vm.autoCompleteIfDue();
+
+        boolean seller = t.isSeller(myUid);
+        StringBuilder sb = new StringBuilder();
+        sb.append("Người bán: ").append(t.getSellerConfirmedAt() != null
+                ? "đã giao hàng lúc " + ChatFormat.dateTime(t.getSellerConfirmedAt()) : "chưa xác nhận");
+        sb.append("\nNgười mua: ").append(t.getBuyerConfirmedAt() != null
+                ? "đã nhận hàng lúc " + ChatFormat.dateTime(t.getBuyerConfirmedAt()) : "chưa xác nhận");
+        int color = 0xFF334155;
+
+        if (!t.isMeetOpen()) {
+            sb.append("\nNút xác nhận giao nhận sẽ hiện từ 1 giờ trước giờ hẹn.");
+        } else if (!t.isPaymentReady()) {
+            sb.append(seller
+                    ? "\nChờ người mua thanh toán hoặc chọn thanh toán khi nhận hàng thì mới xác nhận được."
+                    : "\nHãy chuyển khoản hoặc chọn thanh toán khi nhận hàng ở phần Thanh toán bên dưới để xác nhận được.");
+            color = 0xFFB45309;
+        }
+
+        Date at = t.getAutoReceiveAt();
+        if (t.isWaitingBuyerMeet() && at != null) {
+            long left = at.getTime() - System.currentTimeMillis();
+            if (left <= 0) {
+                sb.append("\nĐã quá hạn, giao dịch đang được tự động hoàn tất…");
+                vm.autoCompleteIfDue();
+            } else {
+                sb.append(t.isBuyer(myUid)
+                        ? "\nNếu không bấm, hệ thống sẽ tự xác nhận đã nhận hàng sau "
+                        : "\nGiao dịch sẽ tự hoàn tất sau ").append(remaining(left));
+            }
+            if (t.getNotReceivedAt() != null) sb.append("\n(Đã gia hạn do người mua báo chưa nhận được hàng)");
+            color = 0xFFB45309;
+        }
+
+        tvMeetStatus.setVisibility(View.VISIBLE);
+        tvMeetStatus.setTextColor(color);
+        tvMeetStatus.setText(sb.toString());
     }
 
     private void bindShipping(Transaction t) {
@@ -411,7 +483,7 @@ public class CreateTransactionActivity extends AppCompatActivity {
         btnAddTracking.setVisibility(t.canAddTracking(myUid) ? View.VISIBLE : View.GONE);
         btnMarkDelivering.setVisibility(t.canMarkDelivering(myUid) ? View.VISIBLE : View.GONE);
         btnReceived.setVisibility(t.canConfirmReceived(myUid) ? View.VISIBLE : View.GONE);
-        btnNotReceived.setVisibility(t.canReportNotReceived(myUid) ? View.VISIBLE : View.GONE);
+        btnNotReceived.setVisibility(t.isInTransit() && t.canReportNotReceived(myUid) ? View.VISIBLE : View.GONE);
         updateAutoReceive();
     }
 
@@ -441,6 +513,7 @@ public class CreateTransactionActivity extends AppCompatActivity {
         boolean seller = t.isSeller(myUid);
         boolean confirmed = Transaction.PAY_CONFIRMED.equals(status);
         boolean cod = isCod(t);
+        boolean meetCod = cod && t.hasMeeting();
         boolean qr = hasQr(t);
         boolean bankLoaded = Boolean.TRUE.equals(vm.getSellerBankLoaded().getValue());
         boolean hasBank = sellerHasBank();
@@ -453,7 +526,9 @@ public class CreateTransactionActivity extends AppCompatActivity {
             tvPayInfo.setVisibility(View.VISIBLE);
             String extra;
             if (confirmed) extra = "";
-            else if (seller) extra = "\nThu tiền mặt khi giao hàng rồi bấm ĐÃ NHẬN TIỀN.";
+            else if (seller) extra = meetCod
+                    ? "\nThu tiền mặt khi gặp rồi bấm ĐÃ GIAO HÀNG VÀ NHẬN TIỀN ở phần Điểm hẹn."
+                    : "\nThu tiền mặt khi giao hàng rồi bấm ĐÃ NHẬN TIỀN.";
             else extra = "\nChuẩn bị tiền mặt để trả khi nhận hàng.";
             tvPayInfo.setText("Hình thức: Thanh toán khi nhận hàng"
                     + "\nSố tiền: " + ChatFormat.price(t.getOfferedPrice())
@@ -463,12 +538,16 @@ public class CreateTransactionActivity extends AppCompatActivity {
             ivQr.setVisibility(confirmed ? View.GONE : View.VISIBLE);
             if (!confirmed) Glide.with(this).load(p.qrUrl()).into(ivQr);
             tvPayInfo.setVisibility(View.VISIBLE);
+            String extra;
+            if (confirmed) extra = "";
+            else if (seller) extra = "\nHệ thống sẽ tự xác nhận khi tiền về. Nếu sau vài phút chưa tự xác nhận, kiểm tra app ngân hàng rồi bấm ĐÃ NHẬN TIỀN.";
+            else extra = "\nQuét mã bằng app ngân hàng, giữ nguyên số tiền và nội dung. Hệ thống sẽ tự xác nhận khi người bán nhận được tiền.\n(Chạm để sao chép số tài khoản)";
             tvPayInfo.setText("Ngân hàng: " + p.getBankName()
                     + "\nSố tài khoản: " + p.getAccountNo()
                     + "\nChủ tài khoản: " + p.getAccountName()
                     + "\nSố tiền: " + ChatFormat.price(p.getAmount())
                     + "\nNội dung: " + p.getContent()
-                    + (confirmed ? "" : "\n(Chạm để sao chép số tài khoản)"));
+                    + extra);
         } else {
             ivQr.setVisibility(View.GONE);
             tvPayInfo.setVisibility(View.VISIBLE);
@@ -491,10 +570,85 @@ public class CreateTransactionActivity extends AppCompatActivity {
         btnChooseQr.setText(cod ? "ĐỔI SANG CHUYỂN KHOẢN QR" : "CHUYỂN KHOẢN QR");
         btnChooseCod.setVisibility(t.canChooseCod(myUid) ? View.VISIBLE : View.GONE);
         btnChooseCod.setText(status == null ? "THANH TOÁN KHI NHẬN HÀNG" : "ĐỔI SANG THANH TOÁN KHI NHẬN HÀNG");
-        btnBuyerPaid.setVisibility(t.canMarkPaid(myUid) ? View.VISIBLE : View.GONE);
+        btnBuyerPaid.setVisibility(View.GONE);
 
-        layoutConfirmPay.setVisibility(t.canConfirmPaid(myUid) ? View.VISIBLE : View.GONE);
+        layoutConfirmPay.setVisibility(t.canConfirmPaid(myUid) && !meetCod ? View.VISIBLE : View.GONE);
         btnPayNotReceived.setVisibility(Transaction.PAY_BUYER_PAID.equals(status) ? View.VISIBLE : View.GONE);
+    }
+
+    private void bindReview(Transaction t) {
+        boolean completed = Transaction.STATUS_COMPLETED.equals(t.getStatus());
+        cardReview.setVisibility(completed ? View.VISIBLE : View.GONE);
+        if (!completed) return;
+
+        boolean buyer = t.isBuyer(myUid);
+        Review r = vm.getReview().getValue();
+
+        if (r == null) {
+            tvMyReview.setText(buyer ? "Bạn chưa đánh giá giao dịch này." : "Người mua chưa đánh giá giao dịch này.");
+            tvTheirReview.setVisibility(View.GONE);
+            btnReview.setText("ĐÁNH GIÁ");
+            btnReview.setVisibility(buyer ? View.VISIBLE : View.GONE);
+            return;
+        }
+
+        tvMyReview.setText((buyer ? "Bạn đã đánh giá: " : "Người mua đánh giá: ") + r.getStars()
+                + (r.hasComment() ? "\n\"" + r.getComment() + "\"" : ""));
+
+        if (r.hasReply()) {
+            tvTheirReview.setVisibility(View.VISIBLE);
+            tvTheirReview.setText((buyer ? "Phản hồi của người bán:" : "Phản hồi của bạn:")
+                    + "\n\"" + r.getReply() + "\"");
+        } else {
+            tvTheirReview.setVisibility(buyer ? View.VISIBLE : View.GONE);
+            tvTheirReview.setText("Người bán chưa phản hồi.");
+        }
+
+        btnReview.setText("PHẢN HỒI");
+        btnReview.setVisibility(!buyer && !r.hasReply() ? View.VISIBLE : View.GONE);
+    }
+
+    private void showReviewDialog() {
+        View v = LayoutInflater.from(this).inflate(R.layout.dialog_review, null);
+        RatingBar rb = v.findViewById(R.id.rbRating);
+        EditText et = v.findViewById(R.id.etReviewComment);
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle("Đánh giá")
+                .setView(v)
+                .setNegativeButton("Hủy", null)
+                .setPositiveButton("Gửi đánh giá", null)
+                .create();
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b -> {
+            int stars = (int) rb.getRating();
+            if (stars < 1) {
+                Toast.makeText(this, "Vui lòng chọn số sao", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            vm.submitReview(stars, text(et));
+            dialog.dismiss();
+        }));
+        dialog.show();
+    }
+
+    private void showReplyDialog() {
+        View v = LayoutInflater.from(this).inflate(R.layout.dialog_reply, null);
+        EditText et = v.findViewById(R.id.etReply);
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle("Phản hồi đánh giá")
+                .setMessage("Phản hồi sẽ hiện công khai bên dưới đánh giá và chỉ gửi được 1 lần.")
+                .setView(v)
+                .setNegativeButton("Hủy", null)
+                .setPositiveButton("Gửi phản hồi", null)
+                .create();
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b -> {
+            if (text(et).isEmpty()) {
+                Toast.makeText(this, "Vui lòng nhập nội dung phản hồi", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            vm.replyReview(text(et));
+            dialog.dismiss();
+        }));
+        dialog.show();
     }
 
     private void bindTimeline(Transaction t) {
@@ -607,17 +761,40 @@ public class CreateTransactionActivity extends AppCompatActivity {
                 return (byMe ? "Bạn đã hủy giao dịch này." : "Người kia đã hủy giao dịch này.")
                         + " Bạn có thể đề nghị giá mới.";
             case Transaction.STATUS_SCHEDULED:
-                return "Hai bên đã hẹn gặp. Kiểm tra kỹ sản phẩm trước khi thanh toán.";
+                return meetHint(t);
             case Transaction.STATUS_SHIPPING:
                 return shippingHint(t);
             case Transaction.STATUS_COMPLETED:
-                if (!t.isShippingFlow()) return "Giao dịch đã hoàn tất.";
+                if (!t.isShippingFlow()) {
+                    return t.isAutoReceived()
+                            ? "Người mua không phản hồi trong 3 ngày sau khi người bán giao hàng nên hệ thống đã tự xác nhận. Giao dịch hoàn tất, tin đăng đã chuyển sang Đã bán."
+                            : "Hai bên đã xác nhận giao nhận. Giao dịch hoàn tất, tin đăng đã chuyển sang Đã bán.";
+                }
                 return t.isAutoReceived()
                         ? "Quá 3 ngày không có phản hồi nên hệ thống đã tự xác nhận. Giao dịch hoàn tất, tin đăng đã chuyển sang Đã bán."
                         : "Người mua đã nhận hàng. Giao dịch hoàn tất, tin đăng đã chuyển sang Đã bán.";
             default:
                 return "";
         }
+    }
+
+    private String meetHint(Transaction t) {
+        boolean seller = t.isSeller(myUid);
+        boolean sellerDone = t.getSellerConfirmedAt() != null;
+        boolean buyerDone = t.getBuyerConfirmedAt() != null;
+        if (sellerDone && !buyerDone) {
+            return seller
+                    ? "Bạn đã xác nhận giao hàng. Đang chờ người mua xác nhận đã nhận hàng."
+                    : "Người bán đã xác nhận giao hàng. Kiểm tra sản phẩm rồi bấm ĐÃ NHẬN HÀNG.";
+        }
+        if (buyerDone && !sellerDone) {
+            return seller
+                    ? "Người mua đã xác nhận nhận hàng. Bấm ĐÃ GIAO HÀNG để hoàn tất giao dịch."
+                    : "Bạn đã xác nhận nhận hàng. Đang chờ người bán xác nhận đã giao hàng.";
+        }
+        return seller
+                ? "Hai bên đã hẹn gặp. Giao hàng xong thì bấm ĐÃ GIAO HÀNG."
+                : "Hai bên đã hẹn gặp. Kiểm tra kỹ sản phẩm khi gặp rồi bấm ĐÃ NHẬN HÀNG.";
     }
 
     private String shippingHint(Transaction t) {
@@ -644,7 +821,8 @@ public class CreateTransactionActivity extends AppCompatActivity {
         btnSubmit.setText(busy ? "ĐANG GỬI…" : (t == null ? "GỬI ĐỀ NGHỊ" : "GỬI ĐỀ NGHỊ MỚI"));
         MaterialButton[] buttons = {btnAccept, btnReject, btnCancelTx, btnReOffer, btnSchedule, btnShip,
                 btnChangeMeeting, btnEnterTracking, btnAddTracking, btnMarkDelivering, btnReceived, btnNotReceived,
-                btnShipFormSubmit, btnChooseQr, btnChooseCod, btnBuyerPaid, btnPayNotReceived, btnPayConfirm};
+                btnShipFormSubmit, btnChooseQr, btnChooseCod, btnBuyerPaid, btnPayNotReceived, btnPayConfirm,
+                btnHandover, btnMeetReceived, btnMeetNotReceived, btnReview};
         for (MaterialButton b : buttons) b.setEnabled(!busy);
     }
 
@@ -786,6 +964,40 @@ public class CreateTransactionActivity extends AppCompatActivity {
         btnChangeMeeting.setOnClickListener(v -> openMeetingPicker());
         btnDirections.setOnClickListener(v -> openDirections());
 
+        btnHandover.setOnClickListener(v -> {
+            Transaction t = vm.getTransaction().getValue();
+            if (t == null) return;
+            boolean cod = isCod(t);
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle(cod ? "Đã giao hàng và nhận đủ tiền?" : "Đã giao hàng?")
+                    .setMessage(cod
+                            ? "Xác nhận đã giao sản phẩm và nhận đủ " + ChatFormat.price(t.getOfferedPrice())
+                              + " tiền mặt từ người mua. Sau bước này không hủy hay đổi điểm hẹn được."
+                            : "Xác nhận đã giao sản phẩm cho người mua. Sau bước này không hủy hay đổi điểm hẹn được.")
+                    .setNegativeButton("Chưa", null)
+                    .setPositiveButton("Xác nhận", (d, w) -> vm.confirmHandover())
+                    .show();
+        });
+
+        btnMeetReceived.setOnClickListener(v -> new MaterialAlertDialogBuilder(this)
+                .setTitle("Đã nhận được hàng?")
+                .setMessage("Chỉ xác nhận khi đã nhận và kiểm tra sản phẩm. Khi cả hai bên xác nhận, giao dịch hoàn tất và tin đăng chuyển sang Đã bán.")
+                .setNegativeButton("Chưa", null)
+                .setPositiveButton("Đã nhận", (d, w) -> vm.confirmMeetReceived())
+                .show());
+
+        btnMeetNotReceived.setOnClickListener(v -> new MaterialAlertDialogBuilder(this)
+                .setTitle("Chưa nhận được hàng?")
+                .setMessage("Người bán sẽ được báo. Hạn tự xác nhận được gia hạn thêm 3 ngày. Chỉ báo được 1 lần.")
+                .setNegativeButton("Đóng", null)
+                .setPositiveButton("Báo chưa nhận", (d, w) -> vm.reportNotReceived())
+                .show());
+
+        btnReview.setOnClickListener(v -> {
+            if (vm.getReview().getValue() == null) showReviewDialog();
+            else showReplyDialog();
+        });
+
         btnShip.setOnClickListener(v -> {
             shipFormOpen = true;
             vm.loadMyContact();
@@ -806,7 +1018,7 @@ public class CreateTransactionActivity extends AppCompatActivity {
             new MaterialAlertDialogBuilder(this)
                     .setTitle("Chuyển khoản qua mã QR?")
                     .setMessage("Mã QR với số tiền " + ChatFormat.price(t.getOfferedPrice())
-                            + " sẽ hiện ngay. Quét bằng app ngân hàng hoặc ví điện tử để chuyển, sau đó bấm TÔI ĐÃ CHUYỂN KHOẢN.")
+                            + " sẽ hiện ngay. Quét bằng app ngân hàng để chuyển, giữ nguyên nội dung chuyển khoản. Hệ thống sẽ tự xác nhận khi người bán nhận được tiền.")
                     .setNegativeButton("Không", null)
                     .setPositiveButton("Đồng ý", (d, w) -> vm.chooseQr())
                     .show();
@@ -844,7 +1056,8 @@ public class CreateTransactionActivity extends AppCompatActivity {
                     .setTitle("Đã nhận được tiền?")
                     .setMessage(cod
                             ? "Chỉ xác nhận sau khi đã nhận đủ " + ChatFormat.price(t.getOfferedPrice()) + " tiền mặt từ người mua."
-                            : "Chỉ xác nhận sau khi kiểm tra tài khoản ngân hàng đã nhận đủ tiền.")
+                            : "Chỉ xác nhận sau khi kiểm tra app ngân hàng đã nhận đủ " + ChatFormat.price(t.getOfferedPrice())
+                              + " với nội dung " + (t.getPayment() == null ? "" : t.getPayment().getContent()) + ".")
                     .setNegativeButton("Chưa", null)
                     .setPositiveButton("Đã nhận", (d, w) -> vm.confirmPaid(true))
                     .show();

@@ -1,6 +1,10 @@
 package com.example.efleamarket.utils;
 
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -18,6 +22,8 @@ public final class BadgeHelper {
     public static void bind(AppCompatActivity activity) {
         TextView messages = activity.findViewById(R.id.tvBadgeMessages);
         TextView bell = activity.findViewById(R.id.tvBadgeBell);
+        prepare(messages);
+        prepare(bell);
         NotificationRepository repo = NotificationRepository.getInstance();
 
         activity.getLifecycle().addObserver(new DefaultLifecycleObserver() {
@@ -33,6 +39,36 @@ public final class BadgeHelper {
                 if (bellReg != null) { bellReg.remove(); bellReg = null; }
             }
         });
+    }
+
+    private static void prepare(TextView badge) {
+        if (badge == null) return;
+        float d = badge.getResources().getDisplayMetrics().density;
+
+        badge.setIncludeFontPadding(false);
+        badge.setGravity(Gravity.CENTER);
+        badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        badge.setMaxLines(1);
+        badge.setMinWidth((int) (18 * d));
+        badge.setMinHeight((int) (18 * d));
+        badge.setPadding((int) (4 * d), 0, (int) (4 * d), 0);
+
+        ViewGroup.LayoutParams lp = badge.getLayoutParams();
+        if (lp != null) {
+            lp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+            lp.height = (int) (18 * d);
+            badge.setLayoutParams(lp);
+        }
+
+        ViewParent p = badge.getParent();
+        int depth = 0;
+        while (p instanceof ViewGroup && depth < 5) {
+            ViewGroup g = (ViewGroup) p;
+            g.setClipChildren(false);
+            g.setClipToPadding(false);
+            p = g.getParent();
+            depth++;
+        }
     }
 
     private static NotificationRepository.Callback<Integer> callback(TextView badge) {

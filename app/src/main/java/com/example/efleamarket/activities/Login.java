@@ -14,7 +14,6 @@ import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.efleamarket.MainActivity;
@@ -74,7 +73,7 @@ public class Login extends AppCompatActivity {
 
         if (auth.getCurrentUser() != null) {
             if (isRememberMe()) {
-                goToMain();
+                checkAccountAndNavigate();
                 return;
             }
             auth.signOut();
@@ -283,7 +282,38 @@ public class Login extends AppCompatActivity {
             editor.putString(KEY_LAST_ACCOUNT, typedAccount);
         }
         editor.apply();
-        goToMain();
+        checkAccountAndNavigate();
+    }
+
+    private void checkAccountAndNavigate() {
+        if (auth.getCurrentUser() == null) return;
+        String uid = auth.getCurrentUser().getUid();
+        loadingDialog.show();
+        db.collection("users").document(uid).get()
+                .addOnSuccessListener(doc -> {
+                    loadingDialog.dismiss();
+                    if (doc.exists() && "locked".equals(doc.getString("status"))) {
+                        String reason = doc.getString("lockReason");
+                        String msg = (reason != null && !reason.trim().isEmpty())
+                                ? "Tài khoản đã bị khóa. Lý do: " + reason
+                                : "Tài khoản của bạn đã bị khóa bởi quản trị viên.";
+                        Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+                        auth.signOut();
+                        LoginManager.getInstance().logOut();
+                        return;
+                    }
+                    if (doc.exists() && "admin".equals(doc.getString("role"))) {
+                        startActivity(new Intent(this, AdminDashboardActivity.class));
+                        finish();
+                        return;
+                    }
+                    goToMain();
+                })
+                .addOnFailureListener(e -> {
+                    loadingDialog.dismiss();
+                    Toast.makeText(this, "Lỗi kiểm tra quyền: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    goToMain();
+                });
     }
 
     private boolean isRememberMe() {
