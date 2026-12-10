@@ -1,6 +1,8 @@
 package com.example.efleamarket.activities;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -12,7 +14,12 @@ import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.PickVisualMediaRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.FileProvider;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -28,27 +35,55 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.MaterialAutoCompleteTextView;
 import com.google.android.material.textfield.TextInputEditText;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
 public class SearchActivity extends AppCompatActivity {
 
+    private static final String STATE_CAMERA_URI = "pendingCameraUri";
+
     private EditText etQuery;
     private TextView tvResultCount, tvEmpty;
     private View pbLoading;
     private MaterialButton btnFilter;
+    private Chip chipSmartLabel;
 
     private final List<Product> resultList = new ArrayList<>();
     private ProductAdapter adapter;
     private SearchViewModel viewModel;
 
+    // Ảnh camera đang chụp (lưu lại để không mất khi xoay màn hình)
+    private Uri pendingCameraUri;
+
+    // Chọn 1 ảnh từ thư viện - KHÔNG cần xin quyền đọc bộ nhớ
+    private final ActivityResultLauncher<PickVisualMediaRequest> pickImage =
+            registerForActivityResult(new ActivityResultContracts.PickVisualMedia(), uri -> {
+                if (uri != null) startImageSearch(uri);
+            });
+
+    // Chụp ảnh bằng camera của máy - KHÔNG cần xin quyền CAMERA
+    private final ActivityResultLauncher<Uri> takePicture =
+            registerForActivityResult(new ActivityResultContracts.TakePicture(), success -> {
+                if (Boolean.TRUE.equals(success) && pendingCameraUri != null) {
+                    startImageSearch(pendingCameraUri);
+                }
+                pendingCameraUri = null;
+            });
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.search);
+
+        if (savedInstanceState != null) {
+            pendingCameraUri = savedInstanceState.getParcelable(STATE_CAMERA_URI);
+        }
 
         viewModel = new ViewModelProvider(this).get(SearchViewModel.class);
 
@@ -57,15 +92,27 @@ public class SearchActivity extends AppCompatActivity {
         tvEmpty = findViewById(R.id.tvEmpty);
         pbLoading = findViewById(R.id.pbLoading);
         btnFilter = findViewById(R.id.btnFilter);
+        chipSmartLabel = findViewById(R.id.chipSmartLabel);
 
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
         btnFilter.setOnClickListener(v -> showFilterSheet());
+        findViewById(R.id.btnImageSearch).setOnClickListener(v -> showImageSearchOptions());
+        chipSmartLabel.setOnCloseIconClickListener(v -> {
+            viewModel.clearSmart();
+            etQuery.setText("");
+        });
 
         setupList();
         setupSearchBox();
         observeViewModel();
 
         viewModel.loadIfNeeded();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (pendingCameraUri != null) outState.putParcelable(STATE_CAMERA_URI, pendingCameraUri);
     }
 
     @Override
@@ -98,6 +145,9 @@ public class SearchActivity extends AppCompatActivity {
         etQuery.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
                 hideKeyboard();
+                // Câu mô tả nhu cầu (từ 3 chữ) -> tìm kiếm thông minh
+                String text = etQuery.getText() != null ? etQuery.getText().toString().trim() : "";
+                if (SearchViewModel.isSentence(text)) viewModel.smartSearch(text);
                 return true;
             }
             return false;
@@ -106,18 +156,65 @@ public class SearchActivity extends AppCompatActivity {
         etQuery.requestFocus();
     }
 
+    // ===== Tìm bằng hình ảnh =====
+
+    private void showImageSearchOptions() {
+        hideKeyboard();
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Tìm bằng hình ảnh")
+                .setItems(new String[]{"Chụp ảnh", "Chọn từ thư viện"}, (d, which) -> {
+                    if (which == 0) {
+                        openCamera();
+                    } else {
+                        pickImage.launch(new PickVisualMediaRequest.Builder()
+                                .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE)
+                                .build());
+                    }
+                })
+                .show();
+    }
+
+    private void openCamera() {
+        try {
+            File dir = new File(getCacheDir(), "camera");
+            if (!dir.exists() && !dir.mkdirs()) throw new IOException("Không tạo được thư mục ảnh");
+            File photo = File.createTempFile("search_", ".jpg", dir);
+            pendingCameraUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", photo);
+            takePicture.launch(pendingCameraUri);
+        } catch (IOException | ActivityNotFoundException e) {
+            pendingCameraUri = null;
+            Toast.makeText(this, "Không mở được camera trên thiết bị này", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void startImageSearch(Uri uri) {
+        etQuery.setText(""); // tìm bằng ảnh thì bỏ chữ đang gõ
+        viewModel.searchByImage(this, uri);
+    }
+
+    // ===== Hiển thị =====
+
     private void observeViewModel() {
         viewModel.getResults().observe(this, list -> {
             resultList.clear();
             if (list != null) resultList.addAll(list);
             adapter.notifyDataSetChanged();
-            tvResultCount.setText("Tìm thấy " + resultList.size() + " sản phẩm");
+            tvResultCount.setText(viewModel.isSmartActive()
+                    ? "Tìm thấy " + resultList.size() + " sản phẩm phù hợp"
+                    : "Tìm thấy " + resultList.size() + " sản phẩm");
             updateEmptyState();
         });
 
-        viewModel.getLoading().observe(this, isLoading -> {
-            pbLoading.setVisibility(Boolean.TRUE.equals(isLoading) ? View.VISIBLE : View.GONE);
-            updateEmptyState();
+        viewModel.getLoading().observe(this, isLoading -> updateLoading());
+        viewModel.getSmartLoading().observe(this, isLoading -> updateLoading());
+
+        viewModel.getSmartLabel().observe(this, label -> {
+            if (label == null) {
+                chipSmartLabel.setVisibility(View.GONE);
+            } else {
+                chipSmartLabel.setText("Kết quả cho: " + label);
+                chipSmartLabel.setVisibility(View.VISIBLE);
+            }
         });
 
         viewModel.getFilter().observe(this, f -> {
@@ -132,9 +229,17 @@ public class SearchActivity extends AppCompatActivity {
         });
     }
 
+    private boolean isBusy() {
+        return Boolean.TRUE.equals(viewModel.getLoading().getValue()) || viewModel.isSmartLoading();
+    }
+
+    private void updateLoading() {
+        pbLoading.setVisibility(isBusy() ? View.VISIBLE : View.GONE);
+        updateEmptyState();
+    }
+
     private void updateEmptyState() {
-        boolean isLoading = Boolean.TRUE.equals(viewModel.getLoading().getValue());
-        tvEmpty.setVisibility(!isLoading && resultList.isEmpty() ? View.VISIBLE : View.GONE);
+        tvEmpty.setVisibility(!isBusy() && resultList.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     // ===== Bảng bộ lọc =====

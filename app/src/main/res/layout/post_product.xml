@@ -83,10 +83,11 @@
 
                     <com.google.android.material.card.MaterialCardView
                         android:id="@+id/btnAddImage"
-                        android:layout_width="96dp"
+                        android:layout_width="84dp"
                         android:layout_height="96dp"
                         android:layout_marginEnd="8dp"
                         android:clickable="true"
+                        android:contentDescription="Chọn ảnh từ thư viện"
                         android:focusable="true"
                         app:cardBackgroundColor="#E6F4F1"
                         app:cardCornerRadius="10dp"
@@ -94,13 +95,62 @@
                         app:strokeColor="@color/primary_green"
                         app:strokeWidth="1dp">
 
-                        <TextView
+                        <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
                             android:gravity="center"
-                            android:text="+\nThêm ảnh"
-                            android:textColor="@color/primary_green"
-                            android:textSize="13sp" />
+                            android:orientation="vertical">
+
+                            <ImageView
+                                android:layout_width="26dp"
+                                android:layout_height="26dp"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/ic_photo_library" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:text="Thư viện"
+                                android:textColor="@color/primary_green"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/btnTakePhoto"
+                        android:layout_width="84dp"
+                        android:layout_height="96dp"
+                        android:layout_marginEnd="8dp"
+                        android:clickable="true"
+                        android:contentDescription="Chụp ảnh bằng camera"
+                        android:focusable="true"
+                        app:cardBackgroundColor="#E6F4F1"
+                        app:cardCornerRadius="10dp"
+                        app:cardElevation="0dp"
+                        app:strokeColor="@color/primary_green"
+                        app:strokeWidth="1dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:orientation="vertical">
+
+                            <ImageView
+                                android:layout_width="26dp"
+                                android:layout_height="26dp"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/ic_photo_camera" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:text="Chụp ảnh"
+                                android:textColor="@color/primary_green"
+                                android:textSize="12sp" />
+                        </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
 
                     <androidx.recyclerview.widget.RecyclerView
@@ -116,6 +166,19 @@
                     android:text="Tối đa 5 ảnh. Ảnh đầu tiên là ảnh bìa."
                     android:textColor="#888888"
                     android:textSize="12sp" />
+
+                <!-- Điền tự động tên, danh mục, tình trạng, mô tả từ ảnh -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAiSuggest"
+                    style="@style/Widget.Material3.Button.OutlinedButton.Icon"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="Điền tự động từ ảnh"
+                    android:textColor="@color/primary_green"
+                    app:icon="@drawable/ic_image_search"
+                    app:iconTint="@color/primary_green"
+                    app:strokeColor="@color/primary_green" />
 
                 <!-- Tên -->
                 <com.google.android.material.textfield.TextInputLayout
@@ -137,11 +200,16 @@
 
                 <!-- Giá -->
                 <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/tilPrice"
                     style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:hint="Giá bán *"
+                    app:endIconContentDescription="Gợi ý giá tham khảo"
+                    app:endIconDrawable="@drawable/ic_local_offer"
+                    app:endIconMode="custom"
+                    app:endIconTint="@color/primary_green"
                     app:suffixText="đ">
 
                     <com.google.android.material.textfield.TextInputEditText
