@@ -65,6 +65,11 @@
             android:layout_marginStart="16dp"
             android:layout_marginTop="8dp"
             android:visibility="gone"
+            android:textColor="#333333"
+            app:chipBackgroundColor="#F2F2F2"
+            app:chipStrokeColor="#DDDDDD"
+            app:chipStrokeWidth="1dp"
+            app:closeIconTint="#666666"
             app:closeIconVisible="true" />
 
         <!-- Số kết quả + nút Bộ lọc -->
