@@ -43,14 +43,31 @@ public class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.CatVie
         Category item = mList.get(position);
         holder.tvName.setText(item.getName());
 
-        // Dùng icon ic_shopping_cart có sẵn trong project
-        holder.ivIcon.setImageResource(R.drawable.ic_shopping_cart);
+        // Icon theo từng danh mục
+        holder.ivIcon.setImageResource(iconFor(item.getId()));
 
         holder.itemView.setOnClickListener(v -> {
             if (mListener != null) {
                 mListener.onSelect(item);
             }
         });
+    }
+
+    /** Chọn icon theo id danh mục trên Firestore. Danh mục mới chưa có icon thì dùng giỏ hàng. */
+    private static int iconFor(String categoryId) {
+        if (categoryId == null) return R.drawable.ic_shopping_cart;
+        switch (categoryId) {
+            case "dien-thoai":  return R.drawable.ic_cat_phone;
+            case "laptop":      return R.drawable.ic_cat_laptop;
+            case "do-dien-tu":  return R.drawable.ic_cat_electronics;
+            case "do-gia-dung": return R.drawable.ic_cat_appliance;
+            case "noi-that":    return R.drawable.ic_cat_furniture;
+            case "thoi-trang":  return R.drawable.ic_cat_fashion;
+            case "sach":        return R.drawable.ic_cat_book;
+            case "xe-dap":      return R.drawable.ic_cat_bike;
+            case "khac":        return R.drawable.ic_cat_other;
+            default:            return R.drawable.ic_shopping_cart;
+        }
     }
 
     @Override

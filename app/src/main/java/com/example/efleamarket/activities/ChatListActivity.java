@@ -21,6 +21,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.efleamarket.MainActivity;
 import com.example.efleamarket.R;
+import com.example.efleamarket.utils.BottomNavInsets;
 import com.example.efleamarket.adapters.ChatListAdapter;
 import com.example.efleamarket.models.Chat;
 import com.example.efleamarket.utils.BadgeHelper;
@@ -127,7 +128,7 @@ public class ChatListActivity extends AppCompatActivity {
 
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(left + bars.left, 0, right + bars.right, bottom + bars.bottom);
+            v.setPadding(left + bars.left, 0, right + bars.right, bottom); // phần đáy do thanh điều hướng tự xử lý
 
             ViewGroup.LayoutParams lp = banner.getLayoutParams();
             lp.height = bannerHeight + bars.top;
@@ -137,6 +138,9 @@ public class ChatListActivity extends AppCompatActivity {
                     header.getPaddingRight(), header.getPaddingBottom());
             return insets;
         });
+
+        // Kéo dài nền thanh điều hướng xuống dưới vạch hệ thống (không đẩy cả màn hình lên)
+        BottomNavInsets.apply(findViewById(R.id.bottomNav));
 
         WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
                 .setAppearanceLightStatusBars(true);
