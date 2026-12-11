@@ -41,6 +41,7 @@ import com.example.efleamarket.viewmodels.HomeViewModel;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.example.efleamarket.activities.AssistantActivity;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -199,5 +200,8 @@ public class MainActivity extends AppCompatActivity {
 
         findViewById(R.id.navProfile).setOnClickListener(v ->
                 startActivity(new Intent(MainActivity.this, ProfileActivity.class)));
+
+        findViewById(R.id.fabAssistant).setOnClickListener(v ->
+                startActivity(new Intent(this, AssistantActivity.class)));
     }
 }

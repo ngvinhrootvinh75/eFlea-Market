@@ -6,7 +6,7 @@ import java.util.Date;
 
 public class AppNotification {
     @DocumentId private String id;
-    private String type, title, body, chatId, fromUid;
+    private String type, title, body, chatId, fromUid, productId;
     private boolean read;
     private Date createdAt;
 
@@ -24,6 +24,8 @@ public class AppNotification {
     public void setChatId(String v) { chatId = v; }
     public String getFromUid() { return fromUid; }
     public void setFromUid(String v) { fromUid = v; }
+    public String getProductId() { return productId; }
+    public void setProductId(String v) { productId = v; }
     public boolean isRead() { return read; }
     public void setRead(boolean v) { read = v; }
     public Date getCreatedAt() { return createdAt; }

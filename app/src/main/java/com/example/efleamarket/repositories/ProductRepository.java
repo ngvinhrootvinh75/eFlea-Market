@@ -12,6 +12,8 @@ import com.example.efleamarket.models.Product;
 import com.example.efleamarket.models.Seller;
 import com.example.efleamarket.utils.CloudinaryHelper;
 import com.example.efleamarket.utils.ImageCompressor;
+import com.example.efleamarket.utils.ModerationClient;
+import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
@@ -174,7 +176,11 @@ public class ProductRepository {
                 product.setImages(urls);
                 cb.onProgress("Đang lưu tin đăng...");
                 db.collection("products").add(product)
-                        .addOnSuccessListener(ref -> cb.onSuccess(ref.getId()))
+                        .addOnSuccessListener(ref -> {
+                            notifyPendingReview(product, ref.getId());
+                            ModerationClient.moderate(ref.getId());
+                            cb.onSuccess(ref.getId());
+                        })
                         .addOnFailureListener(e -> cb.onError(e.getMessage()));
             }
 
@@ -183,6 +189,22 @@ public class ProductRepository {
                 cb.onError(message);
             }
         });
+    }
+
+    private void notifyPendingReview(Product product, String productId) {
+        String uid = product.getSellerId();
+        if (uid == null || uid.isEmpty()) return;
+        Map<String, Object> n = new HashMap<>();
+        n.put("type", "product_pending");
+        n.put("title", "Tin đăng đang chờ duyệt");
+        n.put("body", "Sản phẩm \"" + product.getTitle()
+                + "\" đã được gửi và đang chờ Admin duyệt. Bạn sẽ nhận được thông báo khi tin được đăng.");
+        n.put("chatId", "");
+        n.put("productId", productId);
+        n.put("fromUid", uid);
+        n.put("read", false);
+        n.put("createdAt", FieldValue.serverTimestamp());
+        db.collection("users").document(uid).collection("notifications").add(n);
     }
 
     /** Sửa tin: chỉ cập nhật các trường trong fields + danh sách ảnh. Trả về productId. */
@@ -196,7 +218,10 @@ public class ProductRepository {
                 cb.onProgress("Đang lưu thay đổi...");
                 db.collection("products").document(productId)
                         .update(data)
-                        .addOnSuccessListener(v -> cb.onSuccess(productId))
+                        .addOnSuccessListener(v -> {
+                            ModerationClient.recheck(productId);
+                            cb.onSuccess(productId);
+                        })
                         .addOnFailureListener(e -> cb.onError(e.getMessage()));
             }
 
