@@ -263,10 +263,9 @@ public class PostProductActivity extends AppCompatActivity {
             tilPrice.setHelperText(text);
 
             // Ô giá đang trống thì điền sẵn giá giữa, làm tròn tới chục nghìn
-            if (textOf(etPrice).trim().isEmpty()) {
-                long mid = (p.priceMin + p.priceMax) / 2 / 10000 * 10000;
-                etPrice.setText(String.valueOf(mid));
-            }
+            long mid = (p.priceMin + p.priceMax) / 2 / 10000 * 10000;
+            etPrice.setText(String.valueOf(mid));
+            etPrice.setSelection(etPrice.getText() != null ? etPrice.getText().length() : 0);
             viewModel.consumePriceSuggestion();
         });
 
