@@ -101,4 +101,10 @@ public class Product {
 
     public Date getCreatedAt() { return createdAt; }
     public void setCreatedAt(Date createdAt) { this.createdAt = createdAt; }
+    @Exclude
+    private String aiReason;
+    @Exclude
+    public String getAiReason() { return aiReason; }
+    @Exclude
+    public void setAiReason(String v) { aiReason = v; }
 }

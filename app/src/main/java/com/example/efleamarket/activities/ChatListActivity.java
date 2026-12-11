@@ -50,7 +50,7 @@ public class ChatListActivity extends AppCompatActivity {
 
         View fabAssistant = findViewById(R.id.fabAssistant);
         fabAssistant.setOnClickListener(v ->
-                Toast.makeText(this, "Trợ lý eFlea đang phát triển", Toast.LENGTH_SHORT).show());
+                startActivity(new Intent(this, AssistantActivity.class)));
         TooltipCompat.setTooltipText(fabAssistant, "Trợ lý eFlea");
 
         RecyclerView rv = findViewById(R.id.rvChats);

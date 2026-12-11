@@ -484,13 +484,15 @@ public class AdminDashboardActivity extends AppCompatActivity {
             @Override
             public void onSuccess(Void data) {
                 Toast.makeText(AdminDashboardActivity.this, toastMsg, Toast.LENGTH_SHORT).show();
+                boolean wasHidden = Product.STATUS_HIDDEN.equals(p.getStatus());
                 String title = Product.STATUS_SELLING.equals(newStatus)
-                        ? "Tin đăng đã được duyệt" : "Tin đăng đã bị ẩn";
+                        ? (wasHidden ? "Tin đăng đã được hiển thị lại" : "Đăng tin thành công")
+                        : "Tin đăng đã bị ẩn";
                 String body = Product.STATUS_SELLING.equals(newStatus)
-                        ? "Sản phẩm \"" + p.getTitle() + "\" đã được duyệt và hiển thị trên chợ."
+                        ? "Sản phẩm \"" + p.getTitle() + "\" đã được Admin duyệt và đang hiển thị trên chợ."
                         : "Sản phẩm \"" + p.getTitle() + "\" đã bị Admin ẩn do vi phạm quy định.";
                 String type = Product.STATUS_SELLING.equals(newStatus) ? "product_approved" : "product_hidden";
-                sendAdminNotification(p.getSellerId(), type, title, body);
+                sendAdminNotification(p.getSellerId(), type, title, body, p.getId());
                 loadProducts();
             }
 
@@ -502,7 +504,7 @@ public class AdminDashboardActivity extends AppCompatActivity {
         });
     }
 
-    private void sendAdminNotification(String targetUid, String type, String title, String body) {
+    private void sendAdminNotification(String targetUid, String type, String title, String body, String productId) {
         String myUid = FirebaseAuth.getInstance().getUid();
         if (targetUid == null || targetUid.isEmpty() || targetUid.equals(myUid)) return;
         Map<String, Object> n = new HashMap<>();
@@ -510,6 +512,7 @@ public class AdminDashboardActivity extends AppCompatActivity {
         n.put("title", title);
         n.put("body", body);
         n.put("chatId", "");
+        n.put("productId", productId != null ? productId : "");
         n.put("fromUid", myUid != null ? myUid : "");
         n.put("read", false);
         n.put("createdAt", FieldValue.serverTimestamp());
@@ -564,7 +567,8 @@ public class AdminDashboardActivity extends AppCompatActivity {
                             @Override public void onSuccess(Void data) {
                                 sendAdminNotification(r.getTargetOwnerId(), "product_hidden",
                                         "Tin đăng đã bị ẩn",
-                                        "Sản phẩm \"" + r.getTargetTitle() + "\" đã bị ẩn sau khi xem xét báo cáo.");
+                                        "Sản phẩm \"" + r.getTargetTitle() + "\" đã bị ẩn sau khi xem xét báo cáo.",
+                                        r.getTargetId());
                                 markReport(r, Report.STATUS_RESOLVED, "Đã ẩn sản phẩm và xử lý báo cáo");
                             }
                             @Override public void onError(String message) {
