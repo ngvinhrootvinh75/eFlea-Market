@@ -1,7 +1,10 @@
 package com.example.efleamarket.activities;
 
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.os.Bundle;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.ImageButton;
@@ -77,6 +80,11 @@ public class AssistantActivity extends AppCompatActivity {
         for (String s : SUGGESTIONS) {
             Chip chip = new Chip(this);
             chip.setText(s);
+            chip.setChipBackgroundColor(ColorStateList.valueOf(Color.parseColor("#F2F2F2")));
+            chip.setChipStrokeColor(ColorStateList.valueOf(Color.parseColor("#DDDDDD")));
+            chip.setChipStrokeWidth(TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_DIP, 1, getResources().getDisplayMetrics()));
+            chip.setTextColor(Color.parseColor("#333333"));
             chip.setOnClickListener(v -> send(s));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);

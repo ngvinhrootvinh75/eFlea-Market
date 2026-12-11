@@ -37,6 +37,7 @@ import com.example.efleamarket.adapters.ProductAdapter;
 import com.example.efleamarket.models.Category;
 import com.example.efleamarket.models.Product;
 import com.example.efleamarket.utils.BadgeHelper;
+import com.example.efleamarket.utils.BottomNavInsets;
 import com.example.efleamarket.viewmodels.HomeViewModel;
 
 import java.util.ArrayList;
@@ -106,7 +107,7 @@ public class MainActivity extends AppCompatActivity {
         final int headerTop = header.getPaddingTop();
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(left + bars.left, 0, right + bars.right, bottom + bars.bottom);
+            v.setPadding(left + bars.left, 0, right + bars.right, bottom); // phần đáy do thanh điều hướng tự xử lý
 
             ViewGroup.LayoutParams lp = banner.getLayoutParams();
             lp.height = bannerHeight + bars.top;
@@ -116,6 +117,9 @@ public class MainActivity extends AppCompatActivity {
                     header.getPaddingRight(), header.getPaddingBottom());
             return insets;
         });
+
+        // Kéo dài nền thanh điều hướng xuống dưới vạch hệ thống (không đẩy cả màn hình lên)
+        BottomNavInsets.apply(findViewById(R.id.bottomNav));
 
         WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
                 .setAppearanceLightStatusBars(true);

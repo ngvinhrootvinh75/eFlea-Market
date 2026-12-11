@@ -27,6 +27,7 @@ import androidx.core.view.WindowInsetsCompat;
 import com.bumptech.glide.Glide;
 import com.example.efleamarket.MainActivity;
 import com.example.efleamarket.R;
+import com.example.efleamarket.utils.BottomNavInsets;
 import com.example.efleamarket.repositories.UserRepository;
 import com.example.efleamarket.utils.AccentInsensitiveAdapter;
 import com.example.efleamarket.utils.AvatarUtils;
@@ -670,7 +671,7 @@ public class EditProfileActivity extends AppCompatActivity {
 
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(left + bars.left, 0, right + bars.right, bottom + bars.bottom);
+            v.setPadding(left + bars.left, 0, right + bars.right, bottom); // phần đáy do thanh điều hướng tự xử lý
 
             ViewGroup.LayoutParams lp = banner.getLayoutParams();
             lp.height = bannerHeight + bars.top;
@@ -680,6 +681,9 @@ public class EditProfileActivity extends AppCompatActivity {
                     header.getPaddingRight(), header.getPaddingBottom());
             return insets;
         });
+
+        // Kéo dài nền thanh điều hướng xuống dưới vạch hệ thống (không đẩy cả màn hình lên)
+        BottomNavInsets.apply((View) findViewById(R.id.bottomNav).getParent());
 
         WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
                 .setAppearanceLightStatusBars(true);
