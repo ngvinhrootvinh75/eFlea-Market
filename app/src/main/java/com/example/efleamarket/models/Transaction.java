@@ -154,8 +154,7 @@ public class Transaction {
 
     @Exclude public Date getAutoReceiveAt() {
         Date[] marks;
-        if (isInTransit()) marks = new Date[]{shippedAt, deliveringAt, notReceivedAt};
-        else if (isWaitingBuyerMeet()) marks = new Date[]{sellerConfirmedAt, notReceivedAt};
+        if (isWaitingBuyerMeet()) marks = new Date[]{sellerConfirmedAt, notReceivedAt};
         else return null;
         long base = 0;
         for (Date d : marks) if (d != null && d.getTime() > base) base = d.getTime();
