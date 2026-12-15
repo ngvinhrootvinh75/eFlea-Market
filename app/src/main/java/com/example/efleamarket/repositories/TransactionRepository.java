@@ -310,7 +310,7 @@ public class TransactionRepository {
         upd.put("notReceivedAt", FieldValue.serverTimestamp());
 
         String text = t.isInTransit()
-                ? "Người mua báo chưa nhận được hàng. Hạn tự xác nhận được gia hạn thêm 3 ngày, người bán vui lòng kiểm tra lại đơn"
+                ? "Người mua báo chưa nhận được hàng, người bán vui lòng kiểm tra lại đơn"
                 : "Người mua báo chưa nhận được hàng. Hạn tự xác nhận được gia hạn thêm 3 ngày, hai bên vui lòng liên hệ lại với nhau";
         commit(chat, uid, text, batch -> batch.update(txRef(chat), upd), cb);
     }

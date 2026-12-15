@@ -809,7 +809,7 @@ public class CreateTransactionActivity extends AppCompatActivity {
             case Transaction.SHIP_DELIVERING:
                 return seller
                         ? "Bấm CẬP NHẬT HÀNH TRÌNH mỗi khi đơn tới chặng mới để người mua theo dõi."
-                        : "Theo dõi hành trình đơn bên dưới. Nhận được hàng thì bấm ĐÃ NHẬN ĐƯỢC HÀNG, nếu không đơn sẽ tự hoàn tất sau 3 ngày.";
+                        : "Theo dõi hành trình đơn bên dưới. Nhận được hàng thì bấm ĐÃ NHẬN ĐƯỢC HÀNG để hoàn tất giao dịch.";
             default:
                 return "";
         }
@@ -1103,7 +1103,7 @@ public class CreateTransactionActivity extends AppCompatActivity {
 
         btnNotReceived.setOnClickListener(v -> new MaterialAlertDialogBuilder(this)
                 .setTitle("Chưa nhận được hàng?")
-                .setMessage("Người bán sẽ được báo để kiểm tra lại đơn. Hạn tự xác nhận được gia hạn thêm 3 ngày. Chỉ báo được 1 lần.")
+                .setMessage("Người bán sẽ được báo để kiểm tra lại đơn. Chỉ báo được 1 lần.")
                 .setNegativeButton("Đóng", null)
                 .setPositiveButton("Báo chưa nhận", (d, w) -> vm.reportNotReceived())
                 .show());

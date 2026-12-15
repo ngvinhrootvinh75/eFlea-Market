@@ -232,7 +232,9 @@ public class CreateTransactionViewModel extends ViewModel {
     }
 
     public void reportNotReceived() {
-        run((c, t) -> txRepo.reportNotReceived(c, t, actionCallback("Đã báo chưa nhận được hàng, hạn được gia hạn thêm 3 ngày")));
+        run((c, t) -> txRepo.reportNotReceived(c, t, actionCallback(t.isInTransit()
+                ? "Đã báo chưa nhận được hàng, người bán sẽ kiểm tra lại đơn"
+                : "Đã báo chưa nhận được hàng, hạn được gia hạn thêm 3 ngày")));
     }
 
     public void autoCompleteIfDue() {
